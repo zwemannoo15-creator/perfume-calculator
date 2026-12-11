@@ -5492,5 +5492,793 @@ async function stopScanner() {
   renderBundlePickers();
 })();
 </script>
+<!-- ============================================================ -->
+<!-- POS BILL / RECEIPT & EXACT-ML STOCK MANAGEMENT MODULE       -->
+<!-- ============================================================ -->
+<script>
+(() => {
+  if (document.getElementById("posBillModule")) return;
+
+  const STOCK_KEY = "perfumePosStockV1";
+  const BILLS_KEY = "perfumePosBillsV1";
+  let billCart = [];
+  let lastIssuedBill = null;
+
+  function readJson(key, fallback) {
+    try {
+      const v = JSON.parse(localStorage.getItem(key) || "null");
+      return v !== null ? v : fallback;
+    } catch { return fallback; }
+  }
+  function writeJson(key, val) {
+    try { localStorage.setItem(key, JSON.stringify(val)); } catch {}
+  }
+
+  function getStockMap() { return readJson(STOCK_KEY, {}); }
+  function saveStockMap(map) { writeJson(STOCK_KEY, map); }
+  function getBills() { const list = readJson(BILLS_KEY, []); return Array.isArray(list) ? list : []; }
+  function saveBills(list) { writeJson(BILLS_KEY, list.slice(0, 500)); }
+
+  function stockKey(name) { return String(name || "").trim().toLowerCase(); }
+  function getItemStock(name, defaultBottleMl = 100) {
+    const map = getStockMap();
+    const k = stockKey(name);
+    const rec = map[k];
+    if (!rec) return { openMl: 0, sealedBottles: 0, bottleMl: Number(defaultBottleMl) || 100 };
+    return {
+      openMl: Math.max(0, Number(rec.openMl) || 0),
+      sealedBottles: Math.max(0, Number(rec.sealedBottles) || 0),
+      bottleMl: Number(rec.bottleMl) || Number(defaultBottleMl) || 100
+    };
+  }
+  function setItemStock(name, patch) {
+    const map = getStockMap();
+    const k = stockKey(name);
+    if (!k) return;
+    const cur = getItemStock(name);
+    map[k] = { ...cur, ...patch, name: String(name).trim(), updatedAt: new Date().toISOString() };
+    saveStockMap(map);
+  }
+
+  // 1. Add "Bill & Stock" button in Calculator Module bar
+  const segBar = document.querySelector(".module-card .segmented");
+  if (segBar) {
+    segBar.insertAdjacentHTML(
+      "beforeend",
+      `<button class="seg" data-mode="posbill" style="background:#fef3c7;color:#92400e">🧾 Bill & Stock</button>`
+    );
+  }
+
+  // 2. Build POS Bill & Stock UI Section
+  const sectionHtml = `
+  <section id="posBillModule" class="card hidden">
+    <div class="section-head">
+      <div>
+        <p class="eyebrow">POS BILLING & INVENTORY</p>
+        <h2>🧾 Bill ဖွင့်ရန် & Stock စာရင်း</h2>
+        <p>ရောင်းသလောက် ml အတိအကျ Stock နုတ်ပေးပြီး Receipt ပုံ / စာ / PDF ထုတ်နိုင်ပါသည်။</p>
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
+        <button type="button" id="posTabBillBtn" class="primary-btn">🧾 Bill ဖွင့်မည်</button>
+        <button type="button" id="posTabStockBtn" class="secondary">📦 Stock စာရင်း</button>
+        <button type="button" id="posTabHistoryBtn" class="secondary">📜 Bill မှတ်တမ်း</button>
+      </div>
+    </div>
+
+    <!-- SUB-TAB 1: CREATE BILL -->
+    <div id="posViewBill">
+      <div class="grid">
+        <label>
+          <span>Customer အမည်</span>
+          <input id="billCustomer" type="text" placeholder="e.g. Ma Su / Walk-in" />
+        </label>
+        <label>
+          <span>ဖုန်း / Viber / လိပ်စာ</span>
+          <input id="billContact" type="text" placeholder="Optional" />
+        </label>
+        <label>
+          <span>ရောင်းသည့် စနစ် (Channel)</span>
+          <select id="billChannel">
+            <option value="direct" selected>Direct Sale (တိုက်ရိုက်ရောင်း)</option>
+            <option value="consignment">Consignment (ဆိုင်တင်ဈေး)</option>
+          </select>
+        </label>
+        <label>
+          <span>ငွေချေစနစ် (Payment)</span>
+          <select id="billPayment">
+            <option value="paid" selected>Paid (ငွေချေပြီး - Cash / KPay)</option>
+            <option value="credit">Credit (အကြွေး — Credit Sale ထဲ Auto ထည့်မည်)</option>
+          </select>
+        </label>
+        <label>
+          <span>Bill Date</span>
+          <input id="billDate" type="date" />
+        </label>
+        <label>
+          <span>မှတ်ချက် (Note)</span>
+          <input id="billNote" type="text" placeholder="e.g. KPay / Deli စာရင်း" />
+        </label>
+      </div>
+
+      <!-- Add Perfume Item Box -->
+      <div style="margin-top:14px;padding:14px;border:1px solid var(--border);border-radius:16px;background:#fafafa">
+        <strong style="font-size:14px;display:block;margin-bottom:10px">+ Bill ထဲ ပစ္စည်းထည့်မည်</strong>
+        <div class="grid">
+          <label>
+            <span>Perfume ရှာရန် / ရွေးရန်</span>
+            <input id="billItemSearch" type="search" placeholder="Perfume name ရိုက်ရှာပါ..." autocomplete="off" style="margin-bottom:6px" />
+            <select id="billItemSelect"></select>
+            <small id="billItemStockHint" style="color:var(--muted);font-size:11px">Stock: —</small>
+          </label>
+          <label>
+            <span>Size ရွေးပါ</span>
+            <select id="billItemSize">
+              <option value="2">2ml Decant</option>
+              <option value="5">5ml Decant</option>
+              <option value="10" selected>10ml Decant</option>
+              <option value="30">30ml Decant</option>
+              <option value="full">Full Size Bottle</option>
+              <option value="custom">Custom ml</option>
+            </select>
+            <input id="billItemCustomMl" type="number" min="0.5" step="0.5" placeholder="Custom ml ထည့်ပါ" class="hidden" style="margin-top:6px" />
+          </label>
+          <label>
+            <span>အရေအတွက် (Qty)</span>
+            <input id="billItemQty" type="number" min="1" step="1" value="1" />
+          </label>
+          <label>
+            <span>တစ်ခုဈေး — Unit Price (Ks)</span>
+            <input id="billItemUnitPrice" type="number" min="0" step="500" value="0" />
+            <small style="color:var(--muted);font-size:11px">Calculator ဈေး Auto ဝင်ပါမည် (ပြင်ရိုက်နိုင်သည်)</small>
+          </label>
+          <div style="display:flex;align-items:flex-end">
+            <button type="button" id="billAddItemBtn" class="primary-btn" style="width:100%;padding:12px">+ Add to Bill</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Cart Items Table -->
+      <div id="billCartWrap" style="margin-top:14px"></div>
+
+      <!-- Totals & Actions -->
+      <div class="grid" style="margin-top:12px">
+        <label>
+          <span>Delivery Fee (Ks)</span>
+          <input id="billDelivery" type="number" min="0" step="500" value="0" />
+        </label>
+        <label>
+          <span>Discount (Ks)</span>
+          <input id="billDiscount" type="number" min="0" step="500" value="0" />
+        </label>
+        <div class="stat highlight" style="display:flex;flex-direction:column;justify-content:center">
+          <span>စုစုပေါင်း ကျသင့်ငွေ (Grand Total)</span>
+          <strong id="billGrandTotal" style="font-size:22px">0 Ks</strong>
+        </div>
+      </div>
+
+      <p id="billMsg" class="admin-msg" style="margin-top:10px"></p>
+
+      <div class="admin-editor-actions" style="margin-top:12px">
+        <button type="button" id="billClearCartBtn" class="secondary">Clear Bill</button>
+        <button type="button" id="billIssueBtn" class="primary-btn" style="background:#047857">✅ Bill ဖွင့်ပြီး Stock နုတ်မည်</button>
+      </div>
+
+      <!-- Issued Receipt Output -->
+      <div id="billReceiptBox" class="hidden" style="margin-top:16px;padding:16px;border:1px solid #a7f3d0;border-radius:18px;background:#f0fdf4">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px">
+          <strong style="color:#065f46;font-size:15px">✅ Bill ဖွင့်ပြီးပါပြီ — Receipt ထုတ်ရန်</strong>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button type="button" id="billDownloadPngBtn" class="primary-btn">🖼️ Receipt ပုံ (PNG) သိမ်းမည်</button>
+            <button type="button" id="billCopyTextBtn" class="secondary">📋 Copy Receipt Text</button>
+            <button type="button" id="billPrintBtn" class="secondary">🖨️ Print / PDF</button>
+          </div>
+        </div>
+        <pre id="billReceiptPreview" style="background:#fff;border:1px solid var(--border);border-radius:12px;padding:14px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;white-space:pre-wrap;margin:0"></pre>
+      </div>
+    </div>
+
+    <!-- SUB-TAB 2: STOCK INVENTORY -->
+    <div id="posViewStock" class="hidden">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px">
+        <input id="stockSearch" type="search" placeholder="Stock ထဲ Perfume ရှာရန်..." style="max-width:340px" />
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button type="button" id="stockExportBtn" class="secondary">Backup Stock & Bills</button>
+          <button type="button" id="stockImportBtn" class="secondary">Restore</button>
+          <input id="stockImportFile" type="file" accept="application/json,.json" class="hidden" />
+        </div>
+      </div>
+      <div id="stockSummaryStats" class="stats" style="margin-bottom:12px"></div>
+      <div id="stockList" style="display:grid;gap:8px;max-height:520px;overflow-y:auto"></div>
+    </div>
+
+    <!-- SUB-TAB 3: BILL HISTORY -->
+    <div id="posViewHistory" class="hidden">
+      <div id="billHistorySummary" class="stats" style="margin-bottom:12px"></div>
+      <div id="billHistoryList" style="display:grid;gap:10px;max-height:520px;overflow-y:auto"></div>
+    </div>
+  </section>
+  `;
+
+  $("creditModule")?.insertAdjacentHTML("afterend", sectionHtml);
+  if ($("billDate")) $("billDate").value = todayLocal();
+
+  // 3. Tab Switching Integration
+  const posSegBtn = document.querySelector('.seg[data-mode="posbill"]');
+  if (posSegBtn) {
+    posSegBtn.addEventListener("click", () => {
+      document.querySelectorAll(".seg").forEach(b => b.classList.remove("active"));
+      posSegBtn.classList.add("active");
+      mode = "posbill";
+      $("pricingModule")?.classList.add("hidden");
+      $("creditModule")?.classList.add("hidden");
+      $("bundleModule")?.classList.add("hidden");
+      $("leftoverModule")?.classList.add("hidden");
+      $("adminModule")?.classList.add("hidden");
+      $("posBillModule")?.classList.remove("hidden");
+      renderBillPerfumePicker();
+      autoFillUnitPrice();
+      renderStockList();
+      renderBillHistory();
+    });
+  }
+
+  document.querySelectorAll('.seg:not([data-mode="posbill"])').forEach(btn => {
+    btn.addEventListener("click", () => {
+      $("posBillModule")?.classList.add("hidden");
+    });
+  });
+
+  function switchPosSubTab(which) {
+    $("posViewBill").classList.toggle("hidden", which !== "bill");
+    $("posViewStock").classList.toggle("hidden", which !== "stock");
+    $("posViewHistory").classList.toggle("hidden", which !== "history");
+    $("posTabBillBtn").className = which === "bill" ? "primary-btn" : "secondary";
+    $("posTabStockBtn").className = which === "stock" ? "primary-btn" : "secondary";
+    $("posTabHistoryBtn").className = which === "history" ? "primary-btn" : "secondary";
+    if (which === "stock") renderStockList();
+    if (which === "history") renderBillHistory();
+  }
+  $("posTabBillBtn")?.addEventListener("click", () => switchPosSubTab("bill"));
+  $("posTabStockBtn")?.addEventListener("click", () => switchPosSubTab("stock"));
+  $("posTabHistoryBtn")?.addEventListener("click", () => switchPosSubTab("history"));
+
+  // 4. Calculate unit price from existing calculator rules
+  function computePerfumePriceForBill(p, channel, sizeChoice, customMl) {
+    if (!p) return 0;
+    const cost = Number(p.fullPrice || 0);
+    const bottleMl = Number(p.bottleMl || 100);
+    const wastage = Number(p.wastage ?? 5) / 100;
+    const roundTo = Math.max(1, Number(p.roundTo || 1000));
+    const usableMl = bottleMl * (1 - wastage);
+
+    if (sizeChoice === "full") {
+      if (channel === "consignment") {
+        const feeRate = clamp(Number(p.consignment ?? 15), 0, 99) / 100;
+        let profitPct = 30;
+        try {
+          const rules = JSON.parse(localStorage.getItem("perfumeCategoryMarginRulesV1") || "{}");
+          const cat = String(p.category || "").toUpperCase();
+          if (cat === "UAE") profitPct = cost <= (rules.uaeLimit ?? 150000) ? (rules.uaeLowConsignFull ?? 30) : (rules.uaeHighConsignFull ?? 25);
+          else if (cat === "DESIGNER") profitPct = cost <= (rules.designerLimit ?? 200000) ? (rules.designerLowConsignFull ?? 25) : (rules.designerHighConsignFull ?? 20);
+          else if (cat === "NICHE") profitPct = rules.nicheConsignFull ?? 20;
+        } catch {}
+        const exact = (1 - feeRate) > 0 ? (cost * (1 + profitPct / 100)) / (1 - feeRate) : 0;
+        return roundUp(exact, roundTo);
+      } else {
+        const margin = Number(p.fullSizeMarkup ?? 15);
+        return Math.round(cost * (1 + margin / 100));
+      }
+    }
+
+    const ml = sizeChoice === "custom" ? Math.max(0.5, Number(customMl) || 0) : Number(sizeChoice);
+    const pack = getBottleCost(ml) ?? Number(p.packCost ?? 3600);
+    const liquidCost = usableMl > 0 ? (cost / usableMl) * ml : 0;
+    const totalCost = liquidCost + pack;
+
+    if (channel === "consignment") {
+      const feeRate = clamp(Number(p.consignment ?? 15), 0, 99) / 100;
+      const targetMargin = clamp(Number(p.targetMargin ?? 30), 0, 99) / 100;
+      const denom = (1 - feeRate) * (1 - targetMargin);
+      return denom > 0 ? roundUp(totalCost / denom, roundTo) : 0;
+    } else {
+      const directMargin = Number(p.directMarkup ?? 15);
+      return roundUp(totalCost * (1 + directMargin / 100), roundTo);
+    }
+  }
+
+  function renderBillPerfumePicker() {
+    const sel = $("billItemSelect");
+    const search = $("billItemSearch");
+    if (!sel) return;
+    const catalog = getPerfumeCatalog()
+      .slice()
+      .sort((a, b) => String(a.name || "").localeCompare(String(b.name || ""), undefined, { sensitivity: "base" }));
+    const q = String(search?.value || "").trim().toLowerCase();
+    const prev = sel.value;
+    const list = q ? catalog.filter(x => String(x.name || "").toLowerCase().includes(q)) : catalog;
+
+    sel.innerHTML =
+      '<option value="">— Perfume ရွေးပါ —</option>' +
+      list.map(x => {
+        const k = stockKey(x.name);
+        const st = getItemStock(x.name, x.bottleMl);
+        return `<option value="${escapeHtml(k)}">${escapeHtml(x.name)} (ကျန်: ${st.openMl}ml | Full: ${st.sealedBottles})</option>`;
+      }).join("");
+
+    if (prev && Array.from(sel.options).some(o => o.value === prev)) sel.value = prev;
+    else if (q && list.length) sel.value = stockKey(list[0].name);
+    updateSelectedStockHint();
+  }
+
+  function selectedBillPerfume() {
+    const k = $("billItemSelect")?.value;
+    if (!k) return null;
+    return getPerfumeCatalog().find(x => stockKey(x.name) === k) || null;
+  }
+
+  function updateSelectedStockHint() {
+    const p = selectedBillPerfume();
+    const hint = $("billItemStockHint");
+    if (!hint) return;
+    if (!p) { hint.textContent = "Stock: —"; return; }
+    const st = getItemStock(p.name, p.bottleMl);
+    hint.innerHTML = `လက်ရှိ Stock: <strong>${st.openMl} ml</strong> (ဖွင့်ပြီး) • <strong>${st.sealedBottles} လုံး</strong> (Full Bottle)`;
+  }
+
+  function autoFillUnitPrice() {
+    const p = selectedBillPerfume();
+    if (!p) { $("billItemUnitPrice").value = "0"; return; }
+    const channel = $("billChannel").value;
+    const sizeChoice = $("billItemSize").value;
+    const customMl = $("billItemCustomMl").value;
+    $("billItemUnitPrice").value = computePerfumePriceForBill(p, channel, sizeChoice, customMl);
+    updateSelectedStockHint();
+  }
+
+  $("billItemSearch")?.addEventListener("input", () => { renderBillPerfumePicker(); autoFillUnitPrice(); });
+  $("billItemSelect")?.addEventListener("change", () => {
+    if ($("billItemSearch")?.value) { $("billItemSearch").value = ""; renderBillPerfumePicker(); }
+    autoFillUnitPrice();
+  });
+  $("billChannel")?.addEventListener("change", autoFillUnitPrice);
+  $("billItemSize")?.addEventListener("change", () => {
+    $("billItemCustomMl").classList.toggle("hidden", $("billItemSize").value !== "custom");
+    autoFillUnitPrice();
+  });
+  $("billItemCustomMl")?.addEventListener("input", autoFillUnitPrice);
+
+  // 5. Cart Management
+  function renderBillCart() {
+    const wrap = $("billCartWrap");
+    if (!wrap) return;
+    if (!billCart.length) {
+      wrap.innerHTML = '<div class="empty">Bill ထဲ ပစ္စည်းမထည့်ရသေးပါ။</div>';
+      updateBillTotals();
+      return;
+    }
+    wrap.innerHTML = billCart.map((item, idx) => {
+      const mlNote = item.isFull ? `${item.qty} Full Bottle` : `${item.mlEach}ml × ${item.qty} = ${item.mlEach * item.qty}ml နုတ်မည်`;
+      return `<div class="bundle-item-row" style="margin-bottom:6px">
+        <span><strong>${idx + 1}. ${escapeHtml(item.name)}</strong><br><small>${escapeHtml(item.sizeLabel)} • ${mlNote}</small></span>
+        <small>Unit<br><strong>${ks(item.unitPrice)}</strong></small>
+        <small>Subtotal<br><strong>${ks(item.unitPrice * item.qty)}</strong></small>
+        <button type="button" class="danger-text" style="padding:5px 9px;font-size:12px" data-del-cart="${idx}">ဖျက်</button>
+      </div>`;
+    }).join("");
+
+    wrap.querySelectorAll("[data-del-cart]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        billCart.splice(Number(btn.dataset.delCart), 1);
+        renderBillCart();
+      });
+    });
+    updateBillTotals();
+  }
+
+  function updateBillTotals() {
+    const sub = billCart.reduce((s, x) => s + x.unitPrice * x.qty, 0);
+    const deli = Math.max(0, n("billDelivery"));
+    const disc = Math.max(0, n("billDiscount"));
+    const grand = Math.max(0, sub + deli - disc);
+    $("billGrandTotal").textContent = ks(grand);
+    return { sub, deli, disc, grand };
+  }
+
+  $("billDelivery")?.addEventListener("input", updateBillTotals);
+  $("billDiscount")?.addEventListener("input", updateBillTotals);
+
+  $("billAddItemBtn")?.addEventListener("click", () => {
+    const p = selectedBillPerfume();
+    if (!p) { $("billMsg").textContent = "Perfume အရင်ရွေးပါ။"; $("billMsg").className = "admin-msg error"; return; }
+    const sizeChoice = $("billItemSize").value;
+    const isFull = sizeChoice === "full";
+    const mlEach = isFull ? Number(p.bottleMl || 100) : (sizeChoice === "custom" ? Math.max(0.5, n("billItemCustomMl")) : Number(sizeChoice));
+    if (!isFull && mlEach <= 0) { $("billMsg").textContent = "Custom ml မှန်ကန်စွာ ထည့်ပါ။"; $("billMsg").className = "admin-msg error"; return; }
+    const qty = Math.max(1, Math.round(n("billItemQty")));
+    const unitPrice = Math.max(0, n("billItemUnitPrice"));
+    const sizeLabel = isFull ? `Full Size (${mlEach}ml)` : `${mlEach}ml`;
+
+    billCart.push({ name: p.name, isFull, mlEach, qty, unitPrice, sizeLabel });
+    $("billItemQty").value = "1";
+    $("billMsg").textContent = "";
+    renderBillCart();
+  });
+
+  $("billClearCartBtn")?.addEventListener("click", () => {
+    billCart = [];
+    $("billCustomer").value = "";
+    $("billContact").value = "";
+    $("billNote").value = "";
+    $("billDelivery").value = "0";
+    $("billDiscount").value = "0";
+    $("billReceiptBox").classList.add("hidden");
+    renderBillCart();
+  });
+
+  // 6. Issue Bill + Deduct Exact ml from Stock + Auto-add Credit Sale if Unpaid
+  function buildReceiptText(bill) {
+    const lines = [
+      "====================================",
+      "          PERFUME RECEIPT",
+      "====================================",
+      `Bill No  : ${bill.billNo}`,
+      `Date     : ${formatDate(bill.date)}`,
+      `Customer : ${bill.customer || "Walk-in"}`,
+      bill.contact ? `Contact  : ${bill.contact}` : null,
+      `Channel  : ${bill.channel === "consignment" ? "Consignment" : "Direct Sale"}`,
+      `Payment  : ${bill.payment === "credit" ? "CREDIT (အကြွေး)" : "PAID (ငွေချေပြီး)"}`,
+      "------------------------------------",
+      ...bill.items.map((it, i) => `${i + 1}. ${it.name} (${it.sizeLabel}) x${it.qty}\n   ${ks(it.unitPrice)} x ${it.qty} = ${ks(it.unitPrice * it.qty)}`),
+      "------------------------------------",
+      `Subtotal : ${ks(bill.sub)}`,
+      bill.deli > 0 ? `Delivery : ${ks(bill.deli)}` : null,
+      bill.disc > 0 ? `Discount : -${ks(bill.disc)}` : null,
+      `TOTAL    : ${ks(bill.grand)}`,
+      bill.note ? `Note     : ${bill.note}` : null,
+      "====================================",
+      "   Thank you for your purchase!"
+    ].filter(Boolean);
+    return lines.join("\n");
+  }
+
+  $("billIssueBtn")?.addEventListener("click", () => {
+    if (!billCart.length) {
+      $("billMsg").textContent = "Bill ထဲ ပစ္စည်းအနည်းဆုံး ၁ မျိုး ထည့်ပါ။";
+      $("billMsg").className = "admin-msg error";
+      return;
+    }
+
+    // Check stock availability warning
+    const shortages = [];
+    billCart.forEach(it => {
+      const st = getItemStock(it.name, it.mlEach);
+      if (it.isFull) {
+        if (st.sealedBottles < it.qty) shortages.push(`${it.name} (Sealed Full Bottle လက်ကျန် ${st.sealedBottles} လုံးသာရှိသည်)`);
+      } else {
+        const needMl = it.mlEach * it.qty;
+        if (st.openMl < needMl) shortages.push(`${it.name} (လက်ကျန် ${st.openMl}ml သာရှိပြီး ${needMl}ml လိုသည်)`);
+      }
+    });
+
+    if (shortages.length && !confirm(`Stock မလုံလောက်ပါ:\n• ${shortages.join("\n• ")}\n\nStock ကို 0 အထိနုတ်ပြီး Bill ဆက်ဖွင့်မလား?`)) {
+      return;
+    }
+
+    // Deduct exact ml (or sealed bottle for full size)
+    billCart.forEach(it => {
+      const st = getItemStock(it.name, it.mlEach);
+      if (it.isFull) {
+        setItemStock(it.name, { sealedBottles: Math.max(0, st.sealedBottles - it.qty) });
+      } else {
+        const deductMl = it.mlEach * it.qty;
+        setItemStock(it.name, { openMl: Math.max(0, Number((st.openMl - deductMl).toFixed(2))) });
+      }
+    });
+
+    const totals = updateBillTotals();
+    const customer = $("billCustomer").value.trim() || "Walk-in";
+    const contact = $("billContact").value.trim();
+    const channel = $("billChannel").value;
+    const payment = $("billPayment").value;
+    const date = $("billDate").value || todayLocal();
+    const note = $("billNote").value.trim();
+    const billNo = "INV-" + Date.now().toString().slice(-6);
+
+    const bill = {
+      id: `bill_${Date.now()}`,
+      billNo,
+      date,
+      customer,
+      contact,
+      channel,
+      payment,
+      note,
+      items: billCart.map(x => ({ ...x })),
+      ...totals,
+      status: "active",
+      createdAt: new Date().toISOString()
+    };
+
+    const bills = getBills();
+    bills.unshift(bill);
+    saveBills(bills);
+    lastIssuedBill = bill;
+
+    // Auto-record into Credit Sale module if payment is "credit"
+    if (payment === "credit" && typeof getCredits === "function" && typeof setCredits === "function") {
+      const summaryItems = bill.items.map(x => `${x.name} ${x.sizeLabel} x${x.qty}`).join(", ");
+      const credits = getCredits();
+      credits.unshift({
+        id: `c_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        customer,
+        contact,
+        item: `[${billNo}] ${summaryItems}`,
+        amount: bill.grand,
+        saleDate: date,
+        note,
+        status: "unpaid",
+        paidAt: null,
+        createdAt: new Date().toISOString()
+      });
+      setCredits(credits);
+    }
+
+    $("billReceiptPreview").textContent = buildReceiptText(bill);
+    $("billReceiptBox").classList.remove("hidden");
+    $("billMsg").textContent = `Bill ${billNo} ဖွင့်ပြီး Stock ထဲမှ နုတ်ပြီးပါပြီ${payment === "credit" ? " (Credit Sale စာရင်းထဲပါ ထည့်ပြီးပါပြီ)" : ""}။`;
+    $("billMsg").className = "admin-msg success";
+
+    billCart = [];
+    renderBillCart();
+    renderBillPerfumePicker();
+    renderStockList();
+    renderBillHistory();
+  });
+
+  // 7. Export Receipt as PNG Image (for Viber / Messenger), Copy Text, or Print PDF
+  function downloadReceiptAsPng(bill) {
+    if (!bill) return;
+    const lines = buildReceiptText(bill).split("\n");
+    const canvas = document.createElement("canvas");
+    const width = 680;
+    const lineHeight = 28;
+    const padding = 36;
+    canvas.width = width;
+    canvas.height = padding * 2 + lines.length * lineHeight;
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.strokeStyle = "#111827";
+    ctx.lineWidth = 3;
+    ctx.strokeRect(14, 14, canvas.width - 28, canvas.height - 28);
+    ctx.fillStyle = "#111827";
+    ctx.font = "bold 19px monospace";
+    lines.forEach((line, i) => {
+      ctx.fillText(line, padding, padding + (i + 1) * lineHeight - 6);
+    });
+    const a = document.createElement("a");
+    a.href = canvas.toDataURL("image/png");
+    a.download = `${bill.billNo}-${(bill.customer || "receipt").replace(/\s+/g, "_")}.png`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  }
+
+  $("billDownloadPngBtn")?.addEventListener("click", () => downloadReceiptAsPng(lastIssuedBill));
+  $("billCopyTextBtn")?.addEventListener("click", async () => {
+    if (!lastIssuedBill) return;
+    const txt = buildReceiptText(lastIssuedBill);
+    try {
+      await navigator.clipboard.writeText(txt);
+      $("billCopyTextBtn").textContent = "✅ Copied";
+      setTimeout(() => ($("billCopyTextBtn").textContent = "📋 Copy Receipt Text"), 1400);
+    } catch { alert(txt); }
+  });
+  $("billPrintBtn")?.addEventListener("click", () => {
+    if (!lastIssuedBill) return;
+    const win = window.open("", "_blank", "width=460,height=680");
+    if (!win) { alert("Pop-up Allow လုပ်ပေးပါ။"); return; }
+    win.document.write(`<!DOCTYPE html><html><head><title>${lastIssuedBill.billNo}</title>
+      <style>body{font-family:monospace;padding:20px;font-size:13px}pre{white-space:pre-wrap}@media print{button{display:none}}</style></head>
+      <body><button onclick="window.print()" style="padding:10px 16px;margin-bottom:12px;cursor:pointer">Print / Save PDF</button>
+      <pre>${escapeHtml(buildReceiptText(lastIssuedBill))}</pre></body></html>`);
+    win.document.close();
+  });
+
+  // 8. Stock List UI & Direct Edit / Open New Bottle
+  function renderStockList() {
+    const root = $("stockList");
+    const statsRoot = $("stockSummaryStats");
+    if (!root) return;
+    const catalog = getPerfumeCatalog()
+      .slice()
+      .sort((a, b) => String(a.name || "").localeCompare(String(b.name || ""), undefined, { sensitivity: "base" }));
+    const q = String($("stockSearch")?.value || "").trim().toLowerCase();
+    const list = q ? catalog.filter(x => String(x.name || "").toLowerCase().includes(q)) : catalog;
+
+    let totalMl = 0, totalSealed = 0, lowCount = 0;
+    catalog.forEach(p => {
+      const st = getItemStock(p.name, p.bottleMl);
+      totalMl += st.openMl;
+      totalSealed += st.sealedBottles;
+      if (st.openMl > 0 && st.openMl <= 15) lowCount++;
+    });
+
+    if (statsRoot) {
+      statsRoot.innerHTML = `
+        <div class="stat"><span>Perfume အမျိုးအစား</span><strong>${catalog.length}</strong></div>
+        <div class="stat highlight"><span>ဖွင့်ပြီး Decant လက်ကျန်စုစုပေါင်း</span><strong>${totalMl.toLocaleString()} ml</strong></div>
+        <div class="stat"><span>Sealed Full Bottle စုစုပေါင်း</span><strong>${totalSealed} လုံး</strong></div>
+        <div class="stat" style="${lowCount ? 'background:#fef2f2;border-color:#fecaca' : ''}"><span>Low Stock (≤15ml)</span><strong>${lowCount} မျိုး</strong></div>
+      `;
+    }
+
+    root.innerHTML = list.map(p => {
+      const st = getItemStock(p.name, p.bottleMl);
+      const bMl = Number(p.bottleMl || 100);
+      const isLow = st.openMl > 0 && st.openMl <= 15;
+      return `<div class="credit-item" style="${isLow ? 'border-color:#fca5a5;background:#fef2f2' : ''}">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+          <div>
+            <strong>${escapeHtml(p.name)}</strong> <small style="color:var(--muted)">(${bMl}ml bottle • ${escapeHtml(p.category || "")})</small>
+            <div style="margin-top:4px;font-size:13px">
+              ဖွင့်ပြီး လက်ကျန်: <strong style="color:${isLow ? '#b91c1c' : '#047857'}">${st.openMl} ml</strong>
+              &nbsp;|&nbsp; Sealed Full Bottle: <strong>${st.sealedBottles} လုံး</strong>
+            </div>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+            <button type="button" class="secondary" style="padding:6px 10px;font-size:12px" data-open-bottle="${escapeHtml(p.name)}" data-bml="${bMl}">🍾 ပုလင်းသစ် ၁ လုံးဖွင့် (+${bMl}ml)</button>
+            <button type="button" class="primary-btn" style="padding:6px 10px;font-size:12px" data-edit-stock="${escapeHtml(p.name)}" data-bml="${bMl}">✏️ Stock ပြင်ရန်</button>
+          </div>
+        </div>
+      </div>`;
+    }).join("");
+
+    root.querySelectorAll("[data-open-bottle]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const name = btn.dataset.openBottle;
+        const bMl = Number(btn.dataset.bml || 100);
+        const st = getItemStock(name, bMl);
+        const deductSealed = st.sealedBottles > 0 ? 1 : 0;
+        if (!confirm(`${name} ပုလင်းသစ် ၁ လုံး (${bMl}ml) ဖွင့်ပြီး Decant Stock ထဲ ပေါင်းထည့်မလား?${deductSealed ? "\n(Sealed Full Bottle ၁ လုံး လျှော့ပါမည်)" : ""}`)) return;
+        setItemStock(name, {
+          openMl: Number((st.openMl + bMl).toFixed(2)),
+          sealedBottles: Math.max(0, st.sealedBottles - deductSealed),
+          bottleMl: bMl
+        });
+        renderStockList();
+        renderBillPerfumePicker();
+      });
+    });
+
+    root.querySelectorAll("[data-edit-stock]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const name = btn.dataset.editStock;
+        const bMl = Number(btn.dataset.bml || 100);
+        const st = getItemStock(name, bMl);
+        const newMlStr = prompt(`${name} — ဖွင့်ပြီးသား Decant လက်ကျန် (ml) ထည့်ပါ:`, String(st.openMl));
+        if (newMlStr === null) return;
+        const newSealedStr = prompt(`${name} — မဖွင့်ရသေးသော Sealed Full Bottle အရေအတွက် (လုံး) ထည့်ပါ:`, String(st.sealedBottles));
+        if (newSealedStr === null) return;
+        const openMl = Math.max(0, Number(newMlStr) || 0);
+        const sealedBottles = Math.max(0, Math.round(Number(newSealedStr) || 0));
+        setItemStock(name, { openMl, sealedBottles, bottleMl: bMl });
+        renderStockList();
+        renderBillPerfumePicker();
+      });
+    });
+  }
+
+  $("stockSearch")?.addEventListener("input", renderStockList);
+
+  $("stockExportBtn")?.addEventListener("click", () => {
+    const payload = {
+      app: "Perfume POS Stock & Bills",
+      exportedAt: new Date().toISOString(),
+      stock: getStockMap(),
+      bills: getBills()
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `perfume-stock-bills-${todayLocal()}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 500);
+  });
+
+  $("stockImportBtn")?.addEventListener("click", () => $("stockImportFile")?.click());
+  $("stockImportFile")?.addEventListener("change", async e => {
+    const f = e.target.files?.[0];
+    if (!f) return;
+    try {
+      const data = JSON.parse(await f.text());
+      if (data.stock) saveStockMap({ ...getStockMap(), ...data.stock });
+      if (Array.isArray(data.bills)) saveBills(data.bills);
+      renderStockList();
+      renderBillHistory();
+      renderBillPerfumePicker();
+      alert("Stock & Bills Restore အောင်မြင်ပါပြီ။");
+    } catch { alert("Backup file ဖတ်မရပါ။"); }
+  });
+
+  // 9. Bill History & Cancel/Restore Stock
+  function renderBillHistory() {
+    const bills = getBills();
+    const activeBills = bills.filter(b => b.status !== "cancelled");
+    const totalSales = activeBills.reduce((s, b) => s + Number(b.grand || 0), 0);
+
+    if ($("billHistorySummary")) {
+      $("billHistorySummary").innerHTML = `
+        <div class="stat"><span>စုစုပေါင်း Bill အရေအတွက်</span><strong>${activeBills.length}</strong></div>
+        <div class="stat highlight"><span>ရောင်းရငွေ စုစုပေါင်း</span><strong>${ks(totalSales)}</strong></div>
+        <div class="stat"><span>Credit Bills</span><strong>${activeBills.filter(b => b.payment === "credit").length}</strong></div>
+      `;
+    }
+
+    const root = $("billHistoryList");
+    if (!root) return;
+    if (!bills.length) {
+      root.innerHTML = '<div class="empty">Bill မှတ်တမ်း မရှိသေးပါ။</div>';
+      return;
+    }
+
+    root.innerHTML = bills.map(b => {
+      const cancelled = b.status === "cancelled";
+      const itemsText = (b.items || []).map(x => `${x.name} (${x.sizeLabel}) x${x.qty}`).join(" • ");
+      return `<div class="credit-item" style="${cancelled ? 'opacity:0.6' : ''}">
+        <div class="credit-item-top">
+          <div>
+            <h3>${escapeHtml(b.billNo)} — ${escapeHtml(b.customer)}</h3>
+            <p class="item-name">${escapeHtml(itemsText)}</p>
+          </div>
+          <div class="credit-amount">
+            <strong>${ks(b.grand)}</strong>
+            <span class="credit-status ${cancelled ? '' : (b.payment === 'credit' ? '' : 'paid')}">${cancelled ? 'CANCELLED' : (b.payment === 'credit' ? 'CREDIT' : 'PAID')}</span>
+          </div>
+        </div>
+        <div class="credit-meta">
+          <span>Date: ${formatDate(b.date)}</span>
+          <span>Channel: ${b.channel === "consignment" ? "Consignment" : "Direct"}</span>
+        </div>
+        <div class="credit-actions">
+          <button type="button" data-reprint-bill="${b.id}">🖼️ Receipt PNG</button>
+          ${!cancelled ? `<button type="button" style="color:#b91c1c" data-cancel-bill="${b.id}">Cancel & Stock ပြန်ထည့်</button>` : ""}
+        </div>
+      </div>`;
+    }).join("");
+
+    root.querySelectorAll("[data-reprint-bill]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const b = getBills().find(x => x.id === btn.dataset.reprintBill);
+        if (b) downloadReceiptAsPng(b);
+      });
+    });
+
+    root.querySelectorAll("[data-cancel-bill]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const bills = getBills();
+        const b = bills.find(x => x.id === btn.dataset.cancelBill);
+        if (!b || b.status === "cancelled") return;
+        if (!confirm(`${b.billNo} ကို Cancel လုပ်ပြီး ရောင်းထားတဲ့ ml တွေကို Stock ထဲ ပြန်ပေါင်းထည့်မလား?`)) return;
+        (b.items || []).forEach(it => {
+          const st = getItemStock(it.name, it.mlEach);
+          if (it.isFull) setItemStock(it.name, { sealedBottles: st.sealedBottles + it.qty });
+          else setItemStock(it.name, { openMl: Number((st.openMl + it.mlEach * it.qty).toFixed(2)) });
+        });
+        b.status = "cancelled";
+        saveBills(bills);
+        renderBillHistory();
+        renderStockList();
+        renderBillPerfumePicker();
+      });
+    });
+  }
+
+  renderBillCart();
+})();
+</script>
 </body>
 </html>
