@@ -7,7 +7,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
 <meta http-equiv="Pragma" content="no-cache" />
 <meta http-equiv="Expires" content="0" />
-<!-- V33.0 CONSIGNMENT FULL SIZE (COST + PROFIT% / (1 - FEE%)) & BUG FIXES -->
+<!-- V31.0 5ML DEFAULT & BOTTLE PRICE DEFAULT SETTING: hardened single-file build -->
 <title>Perfume Calculator LIVE</title>
 <style>
 *{box-sizing:border-box}
@@ -58,12 +58,6 @@ input[type="text"],input[type="number"],input[type="search"],input[type="passwor
 .ml-price-card span{font-size:12px;font-weight:800;color:var(--muted)}
 .ml-price-card strong{font-size:15px}
 .ml-price-card small{font-size:11px;color:var(--muted)}
-/* Consignment Full Size Box */
-.consign-fullsize-box{margin-top:14px;padding:15px;border:1px solid #a7f3d0;border-radius:18px;background:#f0fdf4}
-.consign-fullsize-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;margin-bottom:10px}
-.consign-fullsize-head h3{margin:0;font-size:16px;color:#065f46}
-.consign-fullsize-head p{margin:2px 0 0;font-size:12px;color:#047857}
-.consign-fullsize-price{font-size:24px;font-weight:900;color:#065f46;background:#fff;border:1px solid #a7f3d0;padding:8px 14px;border-radius:12px;white-space:nowrap}
 .formula{margin-top:12px;padding:14px;border-radius:14px;background:#f9fafb;border:1px solid var(--border)}
 .formula p{margin:6px 0 0;font-size:13px;color:var(--muted)}
 /* Saved perfume picker + backup */
@@ -197,7 +191,7 @@ footer{margin-top:24px;text-align:center;font-size:12px;color:var(--muted)}
     <div>
       <p class="eyebrow">PERFUME PRICE TOOL</p>
       <h1>Perfume Calculator</h1>
-      <p class="sub">Consignment Full Size • ပုလင်းခွံ Default Setting • လက်ကျန်ဖြတ် • Bulk Category Update • LIVE Sync</p>
+      <p class="sub">5ml Default • ပုလင်းခွံ Default Setting • လက်ကျန်ဖြတ် • Bulk Category Update • LIVE Sync</p>
     </div>
     <button id="installBtn" class="ghost hidden">Install App</button>
   </header>
@@ -285,11 +279,6 @@ footer{margin-top:24px;text-align:center;font-size:12px;color:var(--muted)}
           <span>Target Net Margin (%)</span>
           <input id="targetMargin" type="number" min="0" max="99" step="1" value="30" />
         </label>
-        <label class="consignment-only">
-          <span>Full Size Profit on Cost (%)</span>
-          <input id="consignFullProfitPct" type="number" min="0" max="200" step="1" value="30" />
-          <small style="color:var(--muted);font-size:11px">Fee နုတ်ပြီး Cost ပေါ် ကျန်မည့် Profit %</small>
-        </label>
         <label class="direct-only hidden">
           <span>Direct Decant Markup (%)</span>
           <input id="directMarkup" type="number" min="0" max="100" step="1" value="15" />
@@ -309,7 +298,7 @@ footer{margin-top:24px;text-align:center;font-size:12px;color:var(--muted)}
         </label>
       </div>
 
-      <!-- Bottle + Pack Default Price Setting Panel -->
+      <!-- NEW: Bottle + Pack Default Price Setting Panel -->
       <div id="bottleDefaultSettingBox" class="bottle-default-box decant-only hidden">
         <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap">
           <div>
@@ -371,26 +360,6 @@ footer{margin-top:24px;text-align:center;font-size:12px;color:var(--muted)}
         </div>
         <div id="mlPriceGrid" class="ml-price-grid"></div>
       </div>
-
-      <!-- NEW: Full Size Consignment Box -->
-      <div id="consignFullSizeSection" class="consign-fullsize-box consignment-only">
-        <div class="consign-fullsize-head">
-          <div>
-            <h3>Full Size — Consignment ဆိုင်တင်ဈေး</h3>
-            <p id="consignFullFormulaHint">Price ပေါ်မှ 15% Consign Fee နုတ်ပြီး Cost ပေါ် 30% Profit ကျန်အောင် တွက်ထားပါသည်။</p>
-          </div>
-          <div id="consignFullPrice" class="consign-fullsize-price">0 Ks</div>
-        </div>
-        <div class="stats">
-          <div class="stat"><span>Full Bottle Cost</span><strong id="consignFullCost">0 Ks</strong></div>
-          <div class="stat"><span>Target Exact Price</span><strong id="consignFullExact">0 Ks</strong></div>
-          <div class="stat"><span>Consign Fee (15%)</span><strong id="consignFullFeeAmt">0 Ks</strong></div>
-          <div class="stat"><span>Net Receipt (ပြန်ရငွေ)</span><strong id="consignFullNetReceipt">0 Ks</strong></div>
-          <div class="stat highlight"><span>Net Profit (အမြတ်)</span><strong id="consignFullProfitAmt">0 Ks</strong></div>
-          <div class="stat highlight"><span>Profit % on Cost</span><strong id="consignFullProfitPctShow">30.0%</strong></div>
-        </div>
-      </div>
-
       <div id="fullSizeStats" class="stats hidden">
         <div class="stat"><span>Full Bottle Cost</span><strong id="fullSizeCost">0 Ks</strong></div>
         <div class="stat highlight"><span id="fullSizeMarkupLabel">Margin Profit</span><strong id="fullSizeProfit">0 Ks</strong></div>
@@ -939,7 +908,7 @@ footer{margin-top:24px;text-align:center;font-size:12px;color:var(--muted)}
     <div id="creditList" class="credit-list"></div>
   </section>
 
-  <footer><p>Perfume Calculator V33.0 • Consignment Full Size • LIVE Sheet • Single-file</p></footer>
+  <footer><p>Perfume Calculator V31.0 • 5ml Default & Bottle Price Default Setting • LIVE Sheet • Single-file</p></footer>
 </main>
 
 <script>
@@ -960,7 +929,7 @@ window.addEventListener("unhandledrejection", e => { const m = e?.reason?.messag
 
 const STANDARD_ML = [1, 2, 3, 5, 8, 10, 15, 20, 30, 50];
 const LEFTOVER_QUICK_ML = [10, 15, 20, 25, 30, 35, 40, 45, 50, 60, 70];
-const ids = ["name", "fullPrice", "bottleMl", "decantMl", "wastage", "packCost", "consignment", "targetMargin", "consignFullProfitPct", "directMarkup", "roundTo"];
+const ids = ["name", "fullPrice", "bottleMl", "decantMl", "wastage", "packCost", "consignment", "targetMargin", "directMarkup", "roundTo"];
 let mode = "consignment";
 let lastPricingMode = "consignment";
 let pricingFormDirty = false;
@@ -1052,7 +1021,7 @@ function renderBottleDefaultGridTarget(gridId) {
   const map = readBottleCosts();
   const featured = [2, 5, 10, 30];
   const allSizes = [...featured, ...STANDARD_ML.filter(s => !featured.includes(s))];
-  grid.innerHTML = allSizes.map(sz => {
+  grid.inner = allSizes.map(sz => {
     const val = map[String(sz)] !== undefined ? map[String(sz)] : "";
     const isFeatured = featured.includes(sz);
     return `<label class="bottle-default-card ${isFeatured ? 'featured' : ''}">
@@ -1074,6 +1043,7 @@ function renderBottleDefaultGridTarget(gridId) {
         const cost = Number(raw);
         if (Number.isFinite(cost) && cost >= 0) saveBottleCost(ml, cost);
       }
+      // Sync other grid if open
       const otherGridId = gridId === "bottleDefaultGrid" ? "adminBottleDefaultGrid" : "bottleDefaultGrid";
       const otherGrid = $(otherGridId);
       if (otherGrid) {
@@ -1237,25 +1207,6 @@ function calcConsignment(sizeMl) {
   return { ...b, consignment, targetMargin, roundTo, targetPrice, recommended, consignFee, netReceipt, netProfit, actualMargin, fullRevenue };
 }
 
-// Consignment Full Size: Selling Price * (1 - fee) - Cost = Cost * profitOnCostPct
-// => Selling Price = Cost * (1 + profitOnCostPct) / (1 - fee)
-function calcConsignmentFullSize() {
-  const fullPrice = Math.max(0, n("fullPrice"));
-  const feePct = clamp(n("consignment"), 0, 99);
-  const profitOnCostPct = Math.max(0, n("consignFullProfitPct"));
-  const roundTo = Math.max(1, n("roundTo"));
-  const feeRate = feePct / 100;
-  const profitRate = profitOnCostPct / 100;
-  const targetNetNeeded = fullPrice * (1 + profitRate);
-  const exactPrice = (1 - feeRate) > 0 ? targetNetNeeded / (1 - feeRate) : 0;
-  const recommended = roundUp(exactPrice, roundTo);
-  const feeAmount = recommended * feeRate;
-  const netReceipt = recommended - feeAmount;
-  const netProfit = netReceipt - fullPrice;
-  const actualProfitOnCost = fullPrice > 0 ? (netProfit / fullPrice) * 100 : 0;
-  return { fullPrice, feePct, profitOnCostPct, roundTo, exactPrice, recommended, feeAmount, netReceipt, netProfit, actualProfitOnCost };
-}
-
 function calcDirect(sizeMl) {
   const b = baseDecant(sizeMl);
   const markupPct = Math.max(0, n("directMarkup"));
@@ -1302,7 +1253,7 @@ function renderMlTable() {
   if (mode === "fullsize") return;
   const root = $("mlPriceGrid");
   const rows = STANDARD_ML.map(size => mode === "consignment" ? calcConsignment(size) : calcDirect(size));
-  root.innerHTML = rows.map(r => {
+  root.inner = rows.map(r => {
     if (!r.hasBottleCost) return `<div class="ml-price-card"><span>${r.sizeMl}ml</span><strong>—</strong><small>Bottle + Pack ဈေးမသိသေး</small></div>`;
     return `<div class="ml-price-card"><span>${r.sizeMl}ml</span><strong>${ks(r.recommended)}</strong><small>Bottle ${ks(r.packCost)} • Profit ${ks(r.netProfit)}</small></div>`;
   }).join("");
@@ -1334,32 +1285,18 @@ function calculate() {
   $("netProfit").textContent = r.hasBottleCost ? ks(r.netProfit) : "—";
   $("actualMargin").textContent = r.hasBottleCost ? pct(r.actualMargin) : "—";
   $("fullRevenue").textContent = r.hasBottleCost ? ks(r.fullRevenue) : "—";
-
-  let fullConsign = null;
-  if (mode === "consignment") {
-    fullConsign = calcConsignmentFullSize();
-    $("consignFullPrice").textContent = ks(fullConsign.recommended);
-    $("consignFullCost").textContent = ks(fullConsign.fullPrice);
-    $("consignFullExact").textContent = ks(fullConsign.exactPrice);
-    $("consignFullFeeAmt").textContent = ks(fullConsign.feeAmount);
-    $("consignFullNetReceipt").textContent = ks(fullConsign.netReceipt);
-    $("consignFullProfitAmt").textContent = ks(fullConsign.netProfit);
-    $("consignFullProfitPctShow").textContent = `${fullConsign.actualProfitOnCost.toFixed(1)}%`;
-    $("consignFullFormulaHint").textContent = `Price ပေါ်မှ ${fullConsign.feePct}% Consign Fee နုတ်ပြီး Cost ပေါ် ${fullConsign.profitOnCostPct}% Profit ကျန်အောင် တွက်ထားပါသည်။`;
-  }
-
   if (!r.hasBottleCost) {
-    $("formulaText").textContent = `${r.sizeMl}ml Bottle + Pack ဈေးမသိသေးလို့ decant selling price မတွက်သေးပါ။ ဈေးရလာရင် input ထဲထည့်လိုက်တာနဲ့ Default မှတ်ပြီး တွက်ပေးပါမယ်။`;
+    $("formulaText").textContent = `${r.sizeMl}ml Bottle + Pack ဈေးမသိသေးလို့ selling price မတွက်သေးပါ။ ဈေးရလာရင် input ထဲထည့်လိုက်တာနဲ့ Default မှတ်ပြီး တွက်ပေးပါမယ်။`;
     renderMlTable();
-    return { mode, ...r, fullConsign };
+    return { mode, ...r };
   }
   if (mode === "consignment") {
-    $("formulaText").textContent = `Decant Price = Total Cost ÷ [(1 − ${Math.round(r.consignment * 100)}%) × (1 − ${Math.round(r.targetMargin * 100)}%)] • Full Size (Consign) = [Cost × (1 + ${fullConsign.profitOnCostPct}%)] ÷ (1 − ${fullConsign.feePct}%), rounded up to ${ks(r.roundTo)}.`;
+    $("formulaText").textContent = `Selling Price = Total Cost ÷ [(1 − ${Math.round(r.consignment * 100)}%) × (1 − ${Math.round(r.targetMargin * 100)}%)] rounded up to ${ks(r.roundTo)}.`;
   } else {
     $("formulaText").textContent = `Direct Decant Price = (Perfume Cost for selected ml + Bottle/Pack) + ${r.markupPct}% markup, rounded up to ${ks(r.roundTo)}.`;
   }
   renderMlTable();
-  return { mode, ...r, fullConsign };
+  return { mode, ...r };
 }
 
 function updateModeUI() {
@@ -1381,11 +1318,11 @@ function updateModeUI() {
   $("consignFeeStat").classList.toggle("hidden", !isConsign);
   $("netReceiptStat").classList.toggle("hidden", !isConsign);
   if (isConsign) {
-    $("inputTitle").textContent = "Consignment Inputs (Decant & Full Size)";
+    $("inputTitle").textContent = "Consignment Decant Inputs";
     $("resultTitle").textContent = "Consignment Result";
     $("priceHeroLabel").textContent = "Selected ml — Recommended Consignment Price";
     $("mlTableTitle").textContent = "All Consignment Decant Prices";
-    $("inputHint").textContent = "Consignment decant prices and Full Size consignment price calculated together.";
+    $("inputHint").textContent = "Consignment fee and target margin are applied to decant prices.";
   } else if (isDirect) {
     $("inputTitle").textContent = "Direct Decant Inputs";
     $("resultTitle").textContent = "Direct Decant Result";
@@ -1489,6 +1426,7 @@ const LEGACY_MIGRATION_FLAG = "perfumeCalcV7LegacyMigrated";
 const SHEET_ID = "1WUGoW9kQuQAq1sOur_hMsD46P9ZcLJDSOMvtQvYX9IU";
 const SHEET_NAME = "Perfumes";
 const SHEET_EDIT_URL = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/edit`;
+// သတိပြုရန်: သင့်မူရင်း index.html ထဲမှ APPS_SCRIPT_URL အပြည့်အစုံကို အောက်ပါလိုင်းတွင် ထည့်သွင်းပါ
 const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzF7aHI0dROThalM2R-UdmghdgD_tzQajM3x7KaOFuYgsA4J2VIVYyuVdKRqqwbUr3X/exec";
   
 let adminPendingWrite = null;
@@ -2312,7 +2250,7 @@ $("loadSelectedBtn").addEventListener("click", () => {
 if ($("clearSaved")) $("clearSaved").addEventListener("click", () => window.open(SHEET_EDIT_URL, "_blank", "noopener"));
 
 function exportBackup() {
-  const payload = { app: "Perfume Calculator", version: 33.0, exportedAt: new Date().toISOString(), savedPerfumes: getSaved(), bottleDefaults: readBottleCosts(), creditSales: typeof getCredits === "function" ? getCredits() : [] };
+  const payload = { app: "Perfume Calculator", version: 31.0, exportedAt: new Date().toISOString(), savedPerfumes: getSaved(), bottleDefaults: readBottleCosts(), creditSales: typeof getCredits === "function" ? getCredits() : [] };
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
   const url = URL.createObjectURL(blob), a = document.createElement("a");
   a.href = url;
@@ -3179,9 +3117,6 @@ $("copyBtn").addEventListener("click", async () => {
   } else {
     const rows = STANDARD_ML.map(size => mode === "consignment" ? calcConsignment(size) : calcDirect(size)).filter(x => x.hasBottleCost);
     text += `Mode: ${mode}\n` + rows.map(x => `${x.sizeMl}ml: ${ks(x.recommended)}`).join("\n");
-    if (mode === "consignment" && r.fullConsign) {
-      text += `\nFull Size (Consign): ${ks(r.fullConsign.recommended)}`;
-    }
   }
   try {
     await navigator.clipboard.writeText(text);
@@ -3465,7 +3400,6 @@ if (creditRecoveryResult.total > 0) {
 }
 window.setCreditPaid = setCreditPaid;
 window.deleteCredit = deleteCredit;
-
 // ==========================================
 // CATEGORY AUTO DEFAULT MARGIN - V32
 // ==========================================
@@ -3474,6 +3408,7 @@ window.deleteCredit = deleteCredit;
   const RULE_KEY = "perfumeCategoryMarginRulesV1";
   const MANUAL_KEY = "perfumeCategoryManualMarginsV1";
 
+  // မူလ Default Margin သတ်မှတ်ချက်များ
   const DEFAULT_RULES = {
     uaeLimit: 150000,
     uaeLowDirect: 30,
@@ -3493,55 +3428,100 @@ window.deleteCredit = deleteCredit;
 
   function readStorage(key) {
     try {
-      return JSON.parse(localStorage.getItem(key) || "{}") || {};
+      return JSON.parse(
+        localStorage.getItem(key) || "{}"
+      ) || {};
     } catch {
       return {};
     }
   }
 
   function readRules() {
-    return { ...DEFAULT_RULES, ...readStorage(RULE_KEY) };
+    return {
+      ...DEFAULT_RULES,
+      ...readStorage(RULE_KEY)
+    };
   }
 
+  // Category နှင့် အရင်းဈေးအလိုက် Margin တွက်ရန်
   function getDefaultMargins(category, fullPrice) {
     const rules = readRules();
-    category = String(category || "").trim().toUpperCase();
+
+    category = String(category || "")
+      .trim()
+      .toUpperCase();
+
     fullPrice = Number(fullPrice);
 
     if (category === "UAE") {
       return fullPrice <= rules.uaeLimit
-        ? { direct: rules.uaeLowDirect, full: rules.uaeLowFull }
-        : { direct: rules.uaeHighDirect, full: rules.uaeHighFull };
+        ? {
+            direct: rules.uaeLowDirect,
+            full: rules.uaeLowFull
+          }
+        : {
+            direct: rules.uaeHighDirect,
+            full: rules.uaeHighFull
+          };
     }
 
     if (category === "DESIGNER") {
       return fullPrice <= rules.designerLimit
-        ? { direct: rules.designerLowDirect, full: rules.designerLowFull }
-        : { direct: rules.designerHighDirect, full: rules.designerHighFull };
+        ? {
+            direct: rules.designerLowDirect,
+            full: rules.designerLowFull
+          }
+        : {
+            direct: rules.designerHighDirect,
+            full: rules.designerHighFull
+          };
     }
 
     if (category === "NICHE") {
-      return { direct: rules.nicheDirect, full: rules.nicheFull };
+      return {
+        direct: rules.nicheDirect,
+        full: rules.nicheFull
+      };
     }
 
     return null;
   }
 
+  // Manual Override မှတ်ထားရန်
   function perfumeKey(name) {
-    return "perfume:" + String(name || "").trim().toLowerCase();
+    return "perfume:" + String(name || "")
+      .trim()
+      .toLowerCase();
   }
 
   function getManualFlags(name) {
-    const saved = readStorage(MANUAL_KEY)[perfumeKey(name)] || {};
-    return { direct: saved.direct === true, full: saved.full === true };
+    const saved =
+      readStorage(MANUAL_KEY)[perfumeKey(name)] || {};
+
+    return {
+      direct: saved.direct === true,
+      full: saved.full === true
+    };
   }
 
   function saveManualFlags(name, flags, oldName = "") {
     const data = readStorage(MANUAL_KEY);
-    if (oldName) delete data[perfumeKey(oldName)];
+
+    if (oldName) {
+      delete data[perfumeKey(oldName)];
+    }
+
     data[perfumeKey(name)] = flags;
-    localStorage.setItem(MANUAL_KEY, JSON.stringify(data));
+
+    localStorage.setItem(
+      MANUAL_KEY,
+      JSON.stringify(data)
+    );
   }
+
+  // ==========================================
+  // PRICING CALCULATOR CATEGORY
+  // ==========================================
 
   $("fullPrice").closest("label").insertAdjacentHTML(
     "afterend",
@@ -3558,41 +3538,78 @@ window.deleteCredit = deleteCredit;
     `
   );
 
-  let pricingManual = { direct: false, full: false };
+  let pricingManual = {
+    direct: false,
+    full: false
+  };
 
   function applyPricingDefaults() {
-    const defaults = getDefaultMargins($("pricingCategory").value, n("fullPrice"));
+    const defaults = getDefaultMargins(
+      $("pricingCategory").value,
+      n("fullPrice")
+    );
+
     if (!defaults) return;
-    if (!pricingManual.direct) $("directMarkup").value = defaults.direct;
-    if (!pricingManual.full) $("fullSizeMarginInput").value = defaults.full;
+
+    if (!pricingManual.direct) {
+      $("directMarkup").value = defaults.direct;
+    }
+
+    if (!pricingManual.full) {
+      $("fullSizeMarginInput").value = defaults.full;
+    }
   }
 
   function loadPricingDefaults(item) {
     if (!item) return;
-    $("pricingCategory").value = String(item.category || "").toUpperCase();
+
+    $("pricingCategory").value =
+      String(item.category || "").toUpperCase();
+
     pricingManual = getManualFlags(item.name);
-    $("directMarkup").value = Number(item.directMarkup ?? 15);
-    $("fullSizeMarginInput").value = Number(item.fullSizeMarkup ?? 15);
+
+    $("directMarkup").value =
+      Number(item.directMarkup ?? 15);
+
+    $("fullSizeMarginInput").value =
+      Number(item.fullSizeMarkup ?? 15);
+
     applyPricingDefaults();
     calculate();
   }
 
   const originalLoadItem = loadItem;
+
   loadItem = function(index) {
     const item = getSaved()[index];
+
     originalLoadItem(index);
-    if (item) loadPricingDefaults(item);
+
+    if (item) {
+      loadPricingDefaults(item);
+    }
   };
 
-  const originalRemotePricing = applyRemotePerfumeToPricing;
+  const originalRemotePricing =
+    applyRemotePerfumeToPricing;
+
   applyRemotePerfumeToPricing = function(item, options) {
-    const result = originalRemotePricing(item, options);
-    if (result) loadPricingDefaults(item);
+    const result =
+      originalRemotePricing(item, options);
+
+    if (result) {
+      loadPricingDefaults(item);
+    }
+
     return result;
   };
 
   $("pricingCategory").addEventListener("change", () => {
-    pricingManual = { direct: false, full: false };
+    pricingManual = {
+      direct: false,
+      full: false
+    };
+
     applyPricingDefaults();
     markPricingDirty();
     calculate();
@@ -3603,145 +3620,312 @@ window.deleteCredit = deleteCredit;
     calculate();
   }, true);
 
-  $("directMarkup").addEventListener("input", () => { pricingManual.direct = true; }, true);
-  $("fullSizeMarginInput").addEventListener("input", () => { pricingManual.full = true; }, true);
+  $("directMarkup").addEventListener("input", () => {
+    pricingManual.direct = true;
+  }, true);
+
+  $("fullSizeMarginInput").addEventListener("input", () => {
+    pricingManual.full = true;
+  }, true);
+
+  // Auto Default ပြန်သုံးရန် Button
 
   [
     ["directMarkup", "direct"],
     ["fullSizeMarginInput", "full"]
   ].forEach(([id, key]) => {
+
     const button = document.createElement("button");
+
     button.type = "button";
     button.className = "secondary";
     button.textContent = "Use Auto Default";
+
     $(id).insertAdjacentElement("afterend", button);
+
     button.addEventListener("click", () => {
       pricingManual[key] = false;
+
       applyPricingDefaults();
       markPricingDirty();
       calculate();
     });
   });
 
-  $("adminDirectMarkupField").classList.remove("admin-direct-field", "hidden");
-  $("adminFullSizeMarkupField").classList.remove("admin-fullsize-field", "hidden");
+  // ==========================================
+  // ADMIN AUTO / MANUAL MARGIN
+  // ==========================================
+
+  $("adminDirectMarkupField")
+    .classList.remove("admin-direct-field", "hidden");
+
+  $("adminFullSizeMarkupField")
+    .classList.remove("admin-fullsize-field", "hidden");
 
   $("adminDirectMarkup").insertAdjacentHTML(
     "afterend",
-    `<span><input type="checkbox" id="adminDirectAuto" checked> Auto Default Margin</span>`
+    `
+    <span>
+      <input type="checkbox"
+        id="adminDirectAuto" checked>
+      Auto Default Margin
+    </span>
+    `
   );
 
   $("adminFullSizeMarkup").insertAdjacentHTML(
     "afterend",
-    `<span><input type="checkbox" id="adminFullAuto" checked> Auto Default Margin</span>`
+    `
+    <span>
+      <input type="checkbox"
+        id="adminFullAuto" checked>
+      Auto Default Margin
+    </span>
+    `
   );
 
   const originalCategoryMargin = applyCategoryMargin;
+
   applyCategoryMargin = function(options = {}) {
+
+    // Consignment စနစ်ကို မူလအတိုင်းထားမည်
     originalCategoryMargin({
-      isNew: options.isNew && $("adminMode").value === "consignment"
+      isNew:
+        options.isNew &&
+        $("adminMode").value === "consignment"
     });
-    const defaults = getDefaultMargins($("adminCategory").value, n("adminFullPrice"));
+
+    const defaults = getDefaultMargins(
+      $("adminCategory").value,
+      n("adminFullPrice")
+    );
+
     const directAuto = $("adminDirectAuto").checked;
     const fullAuto = $("adminFullAuto").checked;
-    $("adminDirectMarkup").readOnly = Boolean(defaults && directAuto);
-    $("adminFullSizeMarkup").readOnly = Boolean(defaults && fullAuto);
+
+    $("adminDirectMarkup").readOnly =
+      Boolean(defaults && directAuto);
+
+    $("adminFullSizeMarkup").readOnly =
+      Boolean(defaults && fullAuto);
+
     if (!defaults) return;
-    if (directAuto) $("adminDirectMarkup").value = defaults.direct;
-    if (fullAuto) $("adminFullSizeMarkup").value = defaults.full;
-    $("adminDirectMarginHint").textContent = "Auto Default: " + defaults.direct + "%";
+
+    if (directAuto) {
+      $("adminDirectMarkup").value =
+        defaults.direct;
+    }
+
+    if (fullAuto) {
+      $("adminFullSizeMarkup").value =
+        defaults.full;
+    }
+
+    $("adminDirectMarginHint").textContent =
+      "Auto Default: " + defaults.direct + "%";
   };
 
   const originalAdminFill = adminFill;
+
   adminFill = function(item, options = {}) {
     if (!item) return;
-    const flags = options.existing ? getManualFlags(item.name) : { direct: false, full: false };
+
+    const flags = options.existing
+      ? getManualFlags(item.name)
+      : { direct: false, full: false };
+
     $("adminDirectAuto").checked = !flags.direct;
     $("adminFullAuto").checked = !flags.full;
+
     originalAdminFill(item, options);
+
     applyCategoryMargin();
   };
 
-  ["adminCategory", "adminFullPrice", "adminDirectAuto", "adminFullAuto"].forEach(id => {
-    $(id).addEventListener("input", () => applyCategoryMargin());
-    $(id).addEventListener("change", () => applyCategoryMargin());
+  [
+    "adminCategory",
+    "adminFullPrice",
+    "adminDirectAuto",
+    "adminFullAuto"
+  ].forEach(id => {
+    $(id).addEventListener("input", () => {
+      applyCategoryMargin();
+    });
+
+    $(id).addEventListener("change", () => {
+      applyCategoryMargin();
+    });
   });
+
+  // Admin Save မလုပ်ခင် Default Margin တွက်မည်
 
   const pendingFlags = new WeakMap();
   const originalAdminPayload = adminPayload;
+
   adminPayload = function() {
     applyCategoryMargin();
+
     const payload = originalAdminPayload();
+
     pendingFlags.set(payload, {
       direct: !$("adminDirectAuto").checked,
       full: !$("adminFullAuto").checked
     });
+
     return payload;
   };
 
+  // LIVE Save အောင်မြင်မှ Manual Setting မှတ်မည်
+
   const originalAdminSuccess = finishAdminSuccess;
+
   finishAdminSuccess = function(message, options = {}) {
     const payload = adminPendingWrite?.payload;
+
     if (payload && pendingFlags.has(payload)) {
-      try { saveManualFlags(payload.name, pendingFlags.get(payload), payload.originalName); } catch {}
+      try {
+        saveManualFlags(
+          payload.name,
+          pendingFlags.get(payload),
+          payload.originalName
+        );
+      } catch {}
     }
+
     return originalAdminSuccess(message, options);
   };
 
+  // ==========================================
+  // BULK CATEGORY UPDATE AUTO MARGIN
+  // ==========================================
+
   const originalBulkUpdate = computeBulkUpdatedItem;
+
   computeBulkUpdatedItem = function(item) {
     const updated = originalBulkUpdate(item);
-    const defaults = getDefaultMargins(updated.category, updated.fullPrice);
+
+    const defaults = getDefaultMargins(
+      updated.category,
+      updated.fullPrice
+    );
+
     const manual = getManualFlags(item.name);
-    const directInput = $("bulkDirectMarkup").value.trim();
-    const fullInput = $("bulkFullSizeMarkup").value.trim();
+
+    const directInput =
+      $("bulkDirectMarkup").value.trim();
+
+    const fullInput =
+      $("bulkFullSizeMarkup").value.trim();
+
     if (defaults) {
-      if (directInput === "" && !manual.direct) updated.directMarkup = defaults.direct;
-      if (fullInput === "" && !manual.full) updated.fullSizeMarkup = defaults.full;
+
+      if (directInput === "" && !manual.direct) {
+        updated.directMarkup = defaults.direct;
+      }
+
+      if (fullInput === "" && !manual.full) {
+        updated.fullSizeMarkup = defaults.full;
+      }
     }
+
     return updated;
   };
 
+  // Bulk တွင် Manual Margin ရိုက်ထားပါက မှတ်ရန်
+
   const originalPostAppsScript = postAppsScript;
+
   postAppsScript = async function(payload) {
-    const isBulkSave = payload.action === "save" && !adminPendingWrite;
+
+    const isBulkSave =
+      payload.action === "save" &&
+      !adminPendingWrite;
+
     const flags = getManualFlags(payload.name);
+
     if (isBulkSave) {
-      if ($("bulkDirectMarkup").value.trim() !== "") flags.direct = true;
-      if ($("bulkFullSizeMarkup").value.trim() !== "") flags.full = true;
+
+      if ($("bulkDirectMarkup").value.trim() !== "") {
+        flags.direct = true;
+      }
+
+      if ($("bulkFullSizeMarkup").value.trim() !== "") {
+        flags.full = true;
+      }
     }
+
     const result = await originalPostAppsScript(payload);
+
     if (isBulkSave) {
-      try { saveManualFlags(payload.name, flags); } catch {}
+      try {
+        saveManualFlags(payload.name, flags);
+      } catch {}
     }
+
     return result;
   };
 
+  // ==========================================
+  // ADMIN DEFAULT MARGIN SETTING UI
+  // ==========================================
+
   const settingBox = document.createElement("div");
+
   settingBox.className = "bottle-default-box";
+
   settingBox.innerHTML = `
-    <h3 style="margin:0 0 10px">Default Margin Setting</h3>
-    <p style="font-size:12px;color:#6b7280">Category အလိုက် Default Margin များ ပြင်ဆင်ရန်</p>
+    <h3 style="margin:0 0 10px">
+      Default Margin Setting
+    </h3>
+
+    <p style="font-size:12px;color:#6b7280">
+      Category အလိုက် Default Margin များ ပြင်ဆင်ရန်
+    </p>
+
     <div id="autoMarginRuleGrid"></div>
+
     <div class="admin-editor-actions">
-      <button type="button" id="resetAutoMarginRules" class="secondary">Reset Defaults</button>
-      <button type="button" id="saveAutoMarginRules" class="primary-btn">Save Defaults</button>
+      <button type="button"
+        id="resetAutoMarginRules"
+        class="secondary">
+        Reset Defaults
+      </button>
+
+      <button type="button"
+        id="saveAutoMarginRules"
+        class="primary-btn">
+        Save Defaults
+      </button>
     </div>
-    <p id="autoMarginMessage" class="admin-msg"></p>
+
+    <p id="autoMarginMessage"
+       class="admin-msg"></p>
   `;
 
-  $("adminBottleDefaultGrid").closest(".bottle-default-box").insertAdjacentElement("afterend", settingBox);
+  $("adminBottleDefaultGrid")
+    .closest(".bottle-default-box")
+    .insertAdjacentElement("afterend", settingBox);
 
   function renderMarginSettings() {
     const rules = readRules();
+
     const field = (key, label) => `
       <label>
         <span>${label}</span>
-        <input type="number" data-auto-margin="${key}" min="0" ${key.endsWith("Limit") ? 'step="1"' : 'max="100" step="0.5"'} value="${rules[key]}">
+        <input type="number"
+          data-auto-margin="${key}"
+          min="0"
+          ${key.endsWith("Limit")
+            ? 'step="1"'
+            : 'max="100" step="0.5"'}
+          value="${rules[key]}">
       </label>
     `;
+
     $("autoMarginRuleGrid").innerHTML = `
+
       <h3>UAE</h3>
+
       <div class="grid">
         ${field("uaeLimit", "Cost Limit (Ks)")}
         ${field("uaeLowDirect", "Below / Equal Direct %")}
@@ -3749,7 +3933,9 @@ window.deleteCredit = deleteCredit;
         ${field("uaeHighDirect", "Above Direct %")}
         ${field("uaeHighFull", "Above Full Size %")}
       </div>
+
       <h3>DESIGNER</h3>
+
       <div class="grid">
         ${field("designerLimit", "Cost Limit (Ks)")}
         ${field("designerLowDirect", "Below / Equal Direct %")}
@@ -3757,7 +3943,9 @@ window.deleteCredit = deleteCredit;
         ${field("designerHighDirect", "Above Direct %")}
         ${field("designerHighFull", "Above Full Size %")}
       </div>
+
       <h3>NICHE</h3>
+
       <div class="grid">
         ${field("nicheDirect", "Direct Margin %")}
         ${field("nicheFull", "Full Size Margin %")}
@@ -3766,331 +3954,1238 @@ window.deleteCredit = deleteCredit;
   }
 
   $("saveAutoMarginRules").addEventListener("click", () => {
+
     const rules = {};
-    const fields = document.querySelectorAll("[data-auto-margin]");
+
+    const fields = document.querySelectorAll(
+      "[data-auto-margin]"
+    );
+
     for (const input of fields) {
-      if (input.value.trim() === "" || !input.checkValidity()) {
+
+      if (
+        input.value.trim() === "" ||
+        !input.checkValidity()
+      ) {
         alert("Margin / Cost တန်ဖိုး ပြန်စစ်ပါ။");
         input.focus();
         return;
       }
-      rules[input.dataset.autoMargin] = Number(input.value);
+
+      rules[input.dataset.autoMargin] =
+        Number(input.value);
     }
-    try { localStorage.setItem(RULE_KEY, JSON.stringify(rules)); } catch { alert("Browser Storage တွင် သိမ်း၍မရပါ။"); return; }
+
+    try {
+      localStorage.setItem(
+        RULE_KEY,
+        JSON.stringify(rules)
+      );
+    } catch {
+      alert("Browser Storage တွင် သိမ်း၍မရပါ။");
+      return;
+    }
+
     applyPricingDefaults();
     applyCategoryMargin();
     renderBulkCategoryUI();
     calculate();
-    $("autoMarginMessage").textContent = "Default Margin Settings သိမ်းပြီးပါပြီ။";
+
+    $("autoMarginMessage").textContent =
+      "Default Margin Settings သိမ်းပြီးပါပြီ။";
   });
 
   $("resetAutoMarginRules").addEventListener("click", () => {
-    if (!confirm("မူလ Default Margin ပြန်ထားမလား?")) return;
+
+    if (!confirm("မူလ Default Margin ပြန်ထားမလား?")) {
+      return;
+    }
+
     localStorage.removeItem(RULE_KEY);
+
     renderMarginSettings();
     applyPricingDefaults();
     applyCategoryMargin();
     renderBulkCategoryUI();
     calculate();
-    $("autoMarginMessage").textContent = "မူလ Default Margin ပြန်ထားပြီးပါပြီ။";
+
+    $("autoMarginMessage").textContent =
+      "မူလ Default Margin ပြန်ထားပြီးပါပြီ။";
   });
+
+  // INITIALIZE
 
   renderMarginSettings();
   applyCategoryMargin();
   applyPricingDefaults();
   renderBulkCategoryUI();
   calculate();
-})();
 
+})();
 // ==========================================
 // POP-UP MARKET PRICE LIST / PDF
 // ==========================================
 
 (() => {
+
   function getPopupMargins(p) {
-    if (typeof effectiveMargins === "function") return effectiveMargins(p);
-    const saved = { direct: Number(p.directMarkup ?? 15), full: Number(p.fullSizeMarkup ?? 15) };
-    if (!$("pricingCategory")) return saved;
-    const defaults = {
-      uaeLimit: 150000, uaeLowDirect: 30, uaeHighDirect: 25, uaeLowFull: 25, uaeHighFull: 25,
-      designerLimit: 200000, designerLowDirect: 30, designerHighDirect: 25, designerLowFull: 20, designerHighFull: 20,
-      nicheDirect: 25, nicheFull: 20
+
+    // V32 Auto Margin စနစ်ရှိလျှင် အသုံးပြုမည်
+    if (typeof effectiveMargins === "function") {
+      return effectiveMargins(p);
+    }
+
+    const saved = {
+      direct: Number(p.directMarkup ?? 15),
+      full: Number(p.fullSizeMarkup ?? 15)
     };
+
+    if (!$("pricingCategory")) return saved;
+
+    const defaults = {
+      uaeLimit: 150000,
+      uaeLowDirect: 30,
+      uaeHighDirect: 25,
+      uaeLowFull: 25,
+      uaeHighFull: 25,
+      designerLimit: 200000,
+      designerLowDirect: 30,
+      designerHighDirect: 25,
+      designerLowFull: 20,
+      designerHighFull: 20,
+      nicheDirect: 25,
+      nicheFull: 20
+    };
+
     let manual = {};
+
     try {
-      Object.assign(defaults, JSON.parse(localStorage.getItem("perfumeCategoryMarginRulesV1") || "{}"));
-      manual = JSON.parse(localStorage.getItem("perfumeCategoryManualMarginsV1") || "{}");
+      Object.assign(defaults, JSON.parse(
+        localStorage.getItem(
+          "perfumeCategoryMarginRulesV1"
+        ) || "{}"
+      ));
+
+      manual = JSON.parse(
+        localStorage.getItem(
+          "perfumeCategoryManualMarginsV1"
+        ) || "{}"
+      );
     } catch {}
-    const category = String(p.category || "").trim().toUpperCase();
+
+    const category = String(p.category || "")
+      .trim().toUpperCase();
+
     const cost = Number(p.fullPrice);
     let rule = null;
-    if (category === "UAE") rule = cost <= defaults.uaeLimit ? { direct: defaults.uaeLowDirect, full: defaults.uaeLowFull } : { direct: defaults.uaeHighDirect, full: defaults.uaeHighFull };
-    if (category === "DESIGNER") rule = cost <= defaults.designerLimit ? { direct: defaults.designerLowDirect, full: defaults.designerLowFull } : { direct: defaults.designerHighDirect, full: defaults.designerHighFull };
-    if (category === "NICHE") rule = { direct: defaults.nicheDirect, full: defaults.nicheFull };
+
+    if (category === "UAE") {
+      rule = cost <= defaults.uaeLimit
+        ? {
+            direct: defaults.uaeLowDirect,
+            full: defaults.uaeLowFull
+          }
+        : {
+            direct: defaults.uaeHighDirect,
+            full: defaults.uaeHighFull
+          };
+    }
+
+    if (category === "DESIGNER") {
+      rule = cost <= defaults.designerLimit
+        ? {
+            direct: defaults.designerLowDirect,
+            full: defaults.designerLowFull
+          }
+        : {
+            direct: defaults.designerHighDirect,
+            full: defaults.designerHighFull
+          };
+    }
+
+    if (category === "NICHE") {
+      rule = {
+        direct: defaults.nicheDirect,
+        full: defaults.nicheFull
+      };
+    }
+
     if (!rule) return saved;
-    const key = "perfume:" + String(p.name).trim().toLowerCase();
+
+    const key = "perfume:" +
+      String(p.name).trim().toLowerCase();
+
     const flags = manual[key] || {};
-    return { direct: flags.direct ? saved.direct : rule.direct, full: flags.full ? saved.full : rule.full };
+
+    return {
+      direct: flags.direct ? saved.direct : rule.direct,
+      full: flags.full ? saved.full : rule.full
+    };
   }
 
   function popupPrices(p) {
-    const fields = ["fullPrice", "bottleMl", "wastage", "directMarkup", "fullSizeMarginInput", "roundTo", "decantMl"];
+
+    const fields = [
+      "fullPrice",
+      "bottleMl",
+      "wastage",
+      "directMarkup",
+      "fullSizeMarginInput",
+      "roundTo",
+      "decantMl"
+    ];
+
     const original = {};
-    fields.forEach(id => { original[id] = $(id).value; });
+
+    fields.forEach(id => {
+      original[id] = $(id).value;
+    });
+
     try {
+
       const margins = getPopupMargins(p);
-      const cost = Number(p.fullPrice), bottle = Number(p.bottleMl ?? 100), wastage = Number(p.wastage ?? 5), step = Number(p.roundTo ?? 1000);
-      if (!Number.isFinite(cost) || cost <= 0) return [null, null, null, null, null];
+
+      const cost = Number(p.fullPrice);
+      const bottle = Number(p.bottleMl ?? 100);
+      const wastage = Number(p.wastage ?? 5);
+      const step = Number(p.roundTo ?? 1000);
+
+      if (!Number.isFinite(cost) || cost <= 0) {
+        return [null, null, null, null, null];
+      }
+
       $("fullPrice").value = cost;
       $("bottleMl").value = bottle;
       $("wastage").value = wastage;
       $("directMarkup").value = margins.direct;
       $("fullSizeMarginInput").value = margins.full;
       $("roundTo").value = step;
+
+      // Default Bottle + Pack ဈေးကို အသုံးပြုရန်
       $("decantMl").value = 0;
+
       const usableMl = bottle * (1 - wastage / 100);
+
+      // မူလ Direct Formula ကို တိုက်ရိုက်အသုံးပြုမည်
       const prices = [2, 5, 10, 30].map(ml => {
-        if (!Number.isFinite(usableMl) || bottle <= 0 || wastage < 0 || wastage >= 100 || ml > usableMl || !Number.isFinite(step) || step <= 0 || !Number.isFinite(Number(margins.direct)) || Number(margins.direct) < 0) return null;
+
+        if (
+          !Number.isFinite(usableMl) ||
+          bottle <= 0 ||
+          wastage < 0 ||
+          wastage >= 100 ||
+          ml > usableMl ||
+          !Number.isFinite(step) ||
+          step <= 0 ||
+          !Number.isFinite(Number(margins.direct)) ||
+          Number(margins.direct) < 0
+        ) {
+          return null;
+        }
+
         const result = calcDirect(ml);
-        return result.hasBottleCost ? result.recommended : null;
+
+        return result.hasBottleCost
+          ? result.recommended
+          : null;
       });
-      const fullPrice = (Number.isFinite(Number(margins.full)) && Number(margins.full) >= 0) ? calcFullSize().recommended : null;
+
+      // မူလ Full Size Formula
+      const fullPrice = (
+        Number.isFinite(Number(margins.full)) &&
+        Number(margins.full) >= 0
+      ) ? calcFullSize().recommended : null;
+
       return [...prices, fullPrice];
+
     } finally {
-      fields.forEach(id => { $(id).value = original[id]; });
+
+      // Calculator ထဲက မူလတန်ဖိုးများ ပြန်ထားမည်
+      fields.forEach(id => {
+        $(id).value = original[id];
+      });
     }
   }
 
-  function formatPrice(value) { return !Number.isFinite(value) ? "—" : Math.round(value).toLocaleString("en-US"); }
+  function formatPrice(value) {
 
-  function exportPopupPriceList() {
-    const catalog = getPerfumeCatalog().slice();
-    if (!catalog.length) { alert("Perfume စာရင်းမရှိသေးပါ။"); return; }
-    if (!liveSheetReady && !confirm("LIVE Sheet မချိတ်ဆက်ထားပါ။ နောက်ဆုံးသိမ်းထားသော ဈေးစာရင်းကို ထုတ်မလား?")) return;
-    const win = window.open("", "_blank", "width=1200,height=850");
-    if (!win) { alert("Browser မှာ Pop-up Allow လုပ်ပေးပါ။"); return; }
-    const categories = ["UAE", "DESIGNER", "NICHE", "OTHERS"];
-    const date = new Date().toLocaleString("en-GB", { timeZone: "Asia/Yangon" });
-    let rows = "";
-    categories.forEach(category => {
-      const items = catalog.filter(p => {
-        const cat = String(p.category || "").trim().toUpperCase();
-        return category === "OTHERS" ? !["UAE", "DESIGNER", "NICHE"].includes(cat) : cat === category;
-      }).sort((a, b) => String(a.name).localeCompare(String(b.name), undefined, { sensitivity: "base" }));
-      if (!items.length) return;
-      rows += `<tr class="category ${category.toLowerCase()}"><td colspan="7">${category} — ${items.length} Perfumes</td></tr>`;
-      items.forEach((p, index) => {
-        const prices = popupPrices(p);
-        rows += `<tr><td class="number">${index + 1}</td><td class="name">${escapeHtml(p.name)}</td>${prices.map(price => `<td class="price">${formatPrice(price)}</td>`).join("")}</tr>`;
-      });
-    });
-    win.document.open();
-    win.document.write(`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Pop-up Market Price List</title>
-      <style>
-        @page{size:A4 landscape;margin:10mm}*{box-sizing:border-box}body{font-family:Arial,sans-serif;color:#111827;margin:15px}
-        h1{margin:0;font-size:25px}.subtitle{color:#64748b;font-size:12px;margin:6px 0 18px}
-        table{width:100%;border-collapse:collapse;font-size:12px}thead{display:table-header-group}
-        th{background:#111827;color:white;padding:10px 6px;border:1px solid #d1d5db;white-space:nowrap}
-        td{border:1px solid #d1d5db;padding:8px 7px}tr{break-inside:avoid}
-        .number{width:4%;text-align:center}.name{width:31%;font-weight:bold}.price{width:13%;text-align:right;font-weight:600;white-space:nowrap}
-        .category td{font-weight:bold;padding:9px;font-size:13px}.category{break-after:avoid}
-        .uae td{background:#dcfce7}.designer td{background:#dbeafe}.niche td{background:#fef3c7}.others td{background:#e5e7eb}
-        tbody tr:nth-child(even):not(.category){background:#f8fafc}
-        button{background:#111827;color:white;border:0;padding:12px 22px;border-radius:8px;font-weight:bold;cursor:pointer;margin-bottom:18px}
-        .footer{font-size:11px;color:#64748b;margin-top:12px}
-        @media print{.no-print{display:none!important}body{margin:0;print-color-adjust:exact;-webkit-print-color-adjust:exact}}
-      </style></head><body>
-      <button class="no-print" id="printPrices">Print / Save as PDF</button>
-      <h1>POP-UP MARKET PRICE LIST</h1>
-      <div class="subtitle">DIRECT SELLING PRICE • MMK<br>${catalog.length} Perfumes • ${date}<br>${liveSheetReady ? "LIVE DATA" : "CACHED DATA"}</div>
-      <table><thead><tr><th>No.</th><th>Perfume Name</th><th>2ml</th><th>5ml</th><th>10ml</th><th>30ml</th><th>Full Size</th></tr></thead><tbody>${rows}</tbody></table>
-      <div class="footer">All prices in Myanmar Kyats (MMK). Full Size includes existing delivery charge. — = Price unavailable. Internal Staff Price Reference.</div>
-    </body></html>`);
-    win.document.close();
-    win.document.getElementById("printPrices").addEventListener("click", () => win.print());
+    if (!Number.isFinite(value)) return "—";
+
+    return Math.round(value).toLocaleString("en-US");
   }
 
+  function exportPopupPriceList() {
+
+    const catalog = getPerfumeCatalog().slice();
+
+    if (!catalog.length) {
+      alert("Perfume စာရင်းမရှိသေးပါ။");
+      return;
+    }
+
+    if (!liveSheetReady && !confirm(
+      "LIVE Sheet မချိတ်ဆက်ထားပါ။ " +
+      "နောက်ဆုံးသိမ်းထားသော ဈေးစာရင်းကို ထုတ်မလား?"
+    )) {
+      return;
+    }
+
+    const win = window.open(
+      "",
+      "_blank",
+      "width=1200,height=850"
+    );
+
+    if (!win) {
+      alert("Browser မှာ Pop-up Allow လုပ်ပေးပါ။");
+      return;
+    }
+
+    const categories = [
+      "UAE",
+      "DESIGNER",
+      "NICHE",
+      "OTHERS"
+    ];
+
+    const date = new Date().toLocaleString("en-GB", {
+      timeZone: "Asia/Yangon"
+    });
+
+    let rows = "";
+
+    categories.forEach(category => {
+
+      const items = catalog.filter(p => {
+
+        const cat = String(p.category || "")
+          .trim().toUpperCase();
+
+        return category === "OTHERS"
+          ? !["UAE", "DESIGNER", "NICHE"].includes(cat)
+          : cat === category;
+
+      }).sort((a, b) =>
+        String(a.name).localeCompare(
+          String(b.name),
+          undefined,
+          { sensitivity: "base" }
+        )
+      );
+
+      if (!items.length) return;
+
+      rows += `
+        <tr class="category ${category.toLowerCase()}">
+          <td colspan="7">
+            ${category} — ${items.length} Perfumes
+          </td>
+        </tr>
+      `;
+
+      items.forEach((p, index) => {
+
+        const prices = popupPrices(p);
+
+        rows += `
+          <tr>
+            <td class="number">${index + 1}</td>
+
+            <td class="name">
+              ${escapeHtml(p.name)}
+            </td>
+
+            ${prices.map(price =>
+              `<td class="price">
+                ${formatPrice(price)}
+              </td>`
+            ).join("")}
+
+          </tr>
+        `;
+      });
+    });
+
+    win.document.open();
+
+    win.document.write(`
+      <!DOCTYPE html>
+      <html>
+      <head>
+
+        <meta charset="UTF-8">
+
+        <title>Pop-up Market Price List</title>
+
+        <style>
+
+          @page {
+            size: A4 landscape;
+            margin: 10mm;
+          }
+
+          * {
+            box-sizing: border-box;
+          }
+
+          body {
+            font-family: Arial, sans-serif;
+            color: #111827;
+            margin: 15px;
+          }
+
+          h1 {
+            margin: 0;
+            font-size: 25px;
+          }
+
+          .subtitle {
+            color: #64748b;
+            font-size: 12px;
+            margin: 6px 0 18px;
+          }
+
+          table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 12px;
+          }
+
+          thead {
+            display: table-header-group;
+          }
+
+          th {
+            background: #111827;
+            color: white;
+            padding: 10px 6px;
+            border: 1px solid #d1d5db;
+            white-space: nowrap;
+          }
+
+          td {
+            border: 1px solid #d1d5db;
+            padding: 8px 7px;
+          }
+
+          tr {
+            break-inside: avoid;
+          }
+
+          .number {
+            width: 4%;
+            text-align: center;
+          }
+
+          .name {
+            width: 31%;
+            font-weight: bold;
+          }
+
+          .price {
+            width: 13%;
+            text-align: right;
+            font-weight: 600;
+            white-space: nowrap;
+          }
+
+          .category td {
+            font-weight: bold;
+            padding: 9px;
+            font-size: 13px;
+          }
+
+          .category {
+            break-after: avoid;
+          }
+
+          .uae td {
+            background: #dcfce7;
+          }
+
+          .designer td {
+            background: #dbeafe;
+          }
+
+          .niche td {
+            background: #fef3c7;
+          }
+
+          .others td {
+            background: #e5e7eb;
+          }
+
+          tbody tr:nth-child(even):not(.category) {
+            background: #f8fafc;
+          }
+
+          button {
+            background: #111827;
+            color: white;
+            border: 0;
+            padding: 12px 22px;
+            border-radius: 8px;
+            font-weight: bold;
+            cursor: pointer;
+            margin-bottom: 18px;
+          }
+
+          .footer {
+            font-size: 11px;
+            color: #64748b;
+            margin-top: 12px;
+          }
+
+          @media print {
+
+            .no-print {
+              display: none !important;
+            }
+
+            body {
+              margin: 0;
+              print-color-adjust: exact;
+              -webkit-print-color-adjust: exact;
+            }
+          }
+
+        </style>
+
+      </head>
+
+      <body>
+
+        <button class="no-print" id="printPrices">
+          Print / Save as PDF
+        </button>
+
+        <h1>POP-UP MARKET PRICE LIST</h1>
+
+        <div class="subtitle">
+          DIRECT SELLING PRICE • MMK<br>
+          ${catalog.length} Perfumes • ${date}<br>
+          ${liveSheetReady ? "LIVE DATA" : "CACHED DATA"}
+        </div>
+
+        <table>
+
+          <thead>
+            <tr>
+              <th>No.</th>
+              <th>Perfume Name</th>
+              <th>2ml</th>
+              <th>5ml</th>
+              <th>10ml</th>
+              <th>30ml</th>
+              <th>Full Size</th>
+            </tr>
+          </thead>
+
+          <tbody>
+            ${rows}
+          </tbody>
+
+        </table>
+
+        <div class="footer">
+          All prices in Myanmar Kyats (MMK).
+          Full Size includes existing delivery charge.
+          — = Price unavailable.
+          Internal Staff Price Reference.
+        </div>
+
+      </body>
+      </html>
+    `);
+
+    win.document.close();
+
+    win.document
+      .getElementById("printPrices")
+      .addEventListener("click", () => win.print());
+  }
+
+  // Calculator ထဲတွင် Export Button ထည့်မည်
+
   const button = document.createElement("button");
+
   button.type = "button";
   button.id = "popupMarketPriceBtn";
   button.className = "primary-btn";
   button.textContent = "Pop-up Market Price List";
   button.style.marginTop = "12px";
   button.style.width = "100%";
-  button.addEventListener("click", exportPopupPriceList);
-  document.querySelector(".module-card").appendChild(button);
-})();
-</script>
 
+  button.addEventListener(
+    "click",
+    exportPopupPriceList
+  );
+
+  document.querySelector(".module-card")
+    .appendChild(button);
+
+})();
+  
+</script>
 <!-- POP-UP MARKET QR TEST SYSTEM -->
+
 <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+
 <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 
 <script>
 (() => {
+
   if (document.getElementById("marketQRPanel")) return;
 
+  // =========================================
+  // UNIQUE PERFUME CODE
+  // =========================================
+
   function perfumeQRCode(name) {
-    const text = String(name || "").normalize("NFC").trim().toLowerCase();
+
+    const text = String(name || "")
+      .normalize("NFC")
+      .trim()
+      .toLowerCase();
+
     let hash = 2166136261;
+
     for (let i = 0; i < text.length; i++) {
+
       hash ^= text.charCodeAt(i);
       hash = Math.imul(hash, 16777619);
+
     }
-    return "P-" + (hash >>> 0).toString(16).toUpperCase().padStart(8, "0");
+
+    return "P-" + (hash >>> 0)
+      .toString(16)
+      .toUpperCase()
+      .padStart(8, "0");
   }
 
   function qrCatalog() {
-    return getPerfumeCatalog().map(p => ({ ...p, qrCode: perfumeQRCode(p.name) }));
+
+    return getPerfumeCatalog().map(p => ({
+      ...p,
+      qrCode: perfumeQRCode(p.name)
+    }));
+
   }
 
+  // =========================================
+  // QR SYSTEM UI
+  // =========================================
+
   const panel = document.createElement("section");
+
   panel.id = "marketQRPanel";
   panel.className = "card hidden";
+
   panel.innerHTML = `
+
     <h2>Pop-up Market QR</h2>
-    <p class="sub">QR Sticker ထုတ်ရန် / Scan ဖတ်ရန်</p>
+
+    <p class="sub">
+      QR Sticker ထုတ်ရန် / Scan ဖတ်ရန်
+    </p>
+
     <div style="display:grid;gap:10px;margin-top:15px">
-      <button id="printSampleQR" class="secondary">Print Test QR (5 Perfumes)</button>
-      <button id="printAllQR" class="secondary">Print All Perfume QR</button>
-      <button id="startMarketQR" class="primary-btn">📷 Scan Perfume QR</button>
-      <button id="stopMarketQR" class="secondary">Stop Camera</button>
-      <div id="marketQRReader" style="width:100%;max-width:450px;margin:auto"></div>
-      <label>Manual QR Code<input id="manualMarketQR" type="text" placeholder="P-XXXXXXXX" autocomplete="off"></label>
-      <button id="findMarketQR" class="secondary">Find Perfume</button>
-      <div id="marketQRResult" style="background:#f3f4f6;padding:16px;border-radius:14px;font-weight:bold;white-space:pre-line;">Scan ဖတ်ရန် အသင့်ရှိပါသည်။</div>
-      <button id="loadMarketQRPerfume" class="primary-btn hidden">Open Direct Calculator</button>
+
+      <button id="printSampleQR"
+        class="secondary">
+        Print Test QR (5 Perfumes)
+      </button>
+
+      <button id="printAllQR"
+        class="secondary">
+        Print All Perfume QR
+      </button>
+
+      <button id="startMarketQR"
+        class="primary-btn">
+        📷 Scan Perfume QR
+      </button>
+
+      <button id="stopMarketQR"
+        class="secondary">
+        Stop Camera
+      </button>
+
+      <div id="marketQRReader"
+        style="width:100%;max-width:450px;margin:auto">
+      </div>
+
+      <label>
+        Manual QR Code
+
+        <input id="manualMarketQR"
+          type="text"
+          placeholder="P-XXXXXXXX"
+          autocomplete="off">
+      </label>
+
+      <button id="findMarketQR"
+        class="secondary">
+        Find Perfume
+      </button>
+
+      <div id="marketQRResult"
+        style="
+          background:#f3f4f6;
+          padding:16px;
+          border-radius:14px;
+          font-weight:bold;
+          white-space:pre-line;
+        ">
+        Scan ဖတ်ရန် အသင့်ရှိပါသည်။
+      </div>
+
+      <button id="loadMarketQRPerfume"
+        class="primary-btn hidden">
+        Open Direct Calculator
+      </button>
+
     </div>
   `;
 
-  document.querySelector(".module-card").insertAdjacentElement("afterend", panel);
+  document.querySelector(".module-card")
+    .insertAdjacentElement("afterend", panel);
 
   const menuButton = document.createElement("button");
+
   menuButton.type = "button";
   menuButton.className = "primary-btn";
   menuButton.textContent = "📷 Market QR System";
   menuButton.style.width = "100%";
   menuButton.style.marginTop = "10px";
-  document.querySelector(".module-card").appendChild(menuButton);
+
+  document.querySelector(".module-card")
+    .appendChild(menuButton);
 
   menuButton.addEventListener("click", () => {
+
     panel.classList.toggle("hidden");
-    if (panel.classList.contains("hidden")) stopScanner().catch(showError);
+
+    if (panel.classList.contains("hidden")) {
+      stopScanner().catch(showError);
+    }
+
   });
 
+  // =========================================
+  // PRINT REAL QR STICKERS
+  // =========================================
+
   function printPerfumeQR(limit) {
-    if (typeof QRCode === "undefined") { alert("QR Library မရသေးပါ။ Internet စစ်ပါ။"); return; }
+
+    if (typeof QRCode === "undefined") {
+
+      alert("QR Library မရသေးပါ။ Internet စစ်ပါ။");
+      return;
+
+    }
+
     const catalog = qrCatalog();
-    if (!catalog.length) { alert("Perfume စာရင်းမရှိသေးပါ။"); return; }
-    const codes = new Set(catalog.map(p => p.qrCode));
-    if (codes.size !== catalog.length) { alert("Duplicate QR Code တွေ့ရှိပါသည်။"); return; }
-    const items = catalog.sort((a, b) => String(a.name).localeCompare(String(b.name))).slice(0, limit);
+
+    if (!catalog.length) {
+
+      alert("Perfume စာရင်းမရှိသေးပါ။");
+      return;
+
+    }
+
+    const codes = new Set(
+      catalog.map(p => p.qrCode)
+    );
+
+    if (codes.size !== catalog.length) {
+
+      alert("Duplicate QR Code တွေ့ရှိပါသည်။");
+      return;
+
+    }
+
+    const items = catalog
+      .sort((a, b) =>
+        String(a.name).localeCompare(String(b.name))
+      )
+      .slice(0, limit);
+
     const win = window.open("", "_blank");
-    if (!win) { alert("Browser မှာ Pop-up Allow လုပ်ပါ။"); return; }
+
+    if (!win) {
+
+      alert("Browser မှာ Pop-up Allow လုပ်ပါ။");
+      return;
+
+    }
+
     try {
+
       let labels = "";
+
       items.forEach(p => {
+
         const holder = document.createElement("div");
-        new QRCode(holder, { text: p.qrCode, width: 300, height: 300, colorDark: "#000000", colorLight: "#ffffff", correctLevel: QRCode.CorrectLevel.M });
+
+        new QRCode(holder, {
+          text: p.qrCode,
+          width: 300,
+          height: 300,
+          colorDark: "#000000",
+          colorLight: "#ffffff",
+          correctLevel: QRCode.CorrectLevel.M
+        });
+
         const canvas = holder.querySelector("canvas");
-        if (!canvas) throw new Error("QR generation failed");
+
+        if (!canvas) {
+          throw new Error("QR generation failed");
+        }
+
         const src = canvas.toDataURL("image/png");
-        labels += `<div class="label"><div class="qr"><img src="${src}"></div><div class="name">${escapeHtml(p.name)}</div><div class="code">${escapeHtml(p.qrCode)}</div></div>`;
+
+        labels += `
+
+          <div class="label">
+
+            <div class="qr">
+              <img src="${src}">
+            </div>
+
+            <div class="name">
+              ${escapeHtml(p.name)}
+            </div>
+
+            <div class="code">
+              ${escapeHtml(p.qrCode)}
+            </div>
+
+          </div>
+
+        `;
+
       });
-      win.document.write(`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Perfume QR Stickers</title>
-        <style>@page{size:A4 portrait;margin:8mm}body{font-family:Arial,sans-serif;margin:0}.sheet{display:grid;grid-template-columns:repeat(4,44mm);gap:3mm}.label{box-sizing:border-box;width:44mm;padding:2mm;text-align:center;border:1px dashed #aaa;break-inside:avoid}.qr{display:inline-block;background:white;padding:5mm}.qr img{display:block;width:25mm;height:25mm}.name{font-size:10px;font-weight:bold;overflow-wrap:anywhere}.code{font-size:9px;margin-top:4px}button{padding:12px 20px;margin:15px 0;cursor:pointer}@media print{button{display:none}}</style>
-        </head><body><button id="qrPrintButton">Print / Save as PDF</button><div class="sheet">${labels}</div></body></html>`);
+
+      win.document.write(`
+
+        <!DOCTYPE html>
+        <html>
+
+        <head>
+
+          <meta charset="UTF-8">
+
+          <title>Perfume QR Stickers</title>
+
+          <style>
+
+            @page {
+              size: A4 portrait;
+              margin: 8mm;
+            }
+
+            body {
+              font-family: Arial, sans-serif;
+              margin: 0;
+            }
+
+            .sheet {
+              display: grid;
+              grid-template-columns: repeat(4, 44mm);
+              gap: 3mm;
+            }
+
+            .label {
+              box-sizing: border-box;
+              width: 44mm;
+              padding: 2mm;
+              text-align: center;
+              border: 1px dashed #aaa;
+              break-inside: avoid;
+            }
+
+            .qr {
+              display: inline-block;
+              background: white;
+              padding: 5mm;
+            }
+
+            .qr img {
+              display: block;
+              width: 25mm;
+              height: 25mm;
+            }
+
+            .name {
+              font-size: 10px;
+              font-weight: bold;
+              overflow-wrap: anywhere;
+            }
+
+            .code {
+              font-size: 9px;
+              margin-top: 4px;
+            }
+
+            button {
+              padding: 12px 20px;
+              margin: 15px 0;
+              cursor: pointer;
+            }
+
+            @media print {
+
+              button {
+                display: none;
+              }
+
+            }
+
+          </style>
+
+        </head>
+
+        <body>
+
+          <button id="qrPrintButton">
+            Print / Save as PDF
+          </button>
+
+          <div class="sheet">
+            ${labels}
+          </div>
+
+        </body>
+
+        </html>
+
+      `);
+
       win.document.close();
-      win.document.getElementById("qrPrintButton").addEventListener("click", () => win.print());
-    } catch (error) { win.close(); alert(error.message); }
+
+      win.document
+        .getElementById("qrPrintButton")
+        .addEventListener("click", () => win.print());
+
+    } catch (error) {
+
+      win.close();
+      alert(error.message);
+
+    }
+
   }
 
-  let scanner = null, stopping = null, selectedPerfume = null, scanLocked = false, cameraStarting = null;
+  // =========================================
+  // QR SCANNER
+  // =========================================
 
-  function showError(error) { $("marketQRResult").textContent = error.message || String(error); }
+  let scanner = null;
+  let stopping = null;
+  let selectedPerfume = null;
+  let scanLocked = false;
 
-  async function stopScanner() {
-    if (stopping) return stopping;
-    if (!scanner) return;
-    const current = scanner;
-    stopping = (async () => {
-      if (cameraStarting) { try { await cameraStarting; } catch {} }
-      if (current.isScanning) await current.stop();
-      current.clear();
-      if (scanner === current) scanner = null;
-    })().finally(() => {
-      stopping = null;
-      $("startMarketQR").disabled = false;
-      $("marketQRReader").classList.add("hidden");
-    });
-    return stopping;
+  function showError(error) {
+
+    $("marketQRResult").textContent =
+      error.message || String(error);
+
   }
+
+  let cameraStarting = null;
+
+async function stopScanner() {
+
+  if (stopping) return stopping;
+  if (!scanner) return;
+
+  const current = scanner;
+
+  stopping = (async () => {
+
+    if (cameraStarting) {
+      try {
+        await cameraStarting;
+      } catch {}
+    }
+
+    if (current.isScanning) {
+      await current.stop();
+    }
+
+    current.clear();
+
+    if (scanner === current) {
+      scanner = null;
+    }
+
+  })().finally(() => {
+
+    stopping = null;
+
+    $("startMarketQR").disabled = false;
+
+    $("marketQRReader")
+      .classList.add("hidden");
+
+  });
+
+  return stopping;
+}
 
   function findPerfumeByQR(text) {
-    const code = String(text || "").trim().toUpperCase();
-    const matches = qrCatalog().filter(p => p.qrCode === code);
+
+    const code = String(text || "")
+      .trim()
+      .toUpperCase();
+
+    const matches = qrCatalog()
+      .filter(p => p.qrCode === code);
+
     selectedPerfume = null;
-    $("loadMarketQRPerfume").classList.add("hidden");
+
+    $("loadMarketQRPerfume")
+      .classList.add("hidden");
+
     if (matches.length !== 1) {
-      $("marketQRResult").textContent = matches.length > 1 ? "Duplicate QR Code!" : "❌ Perfume မတွေ့ပါ။";
+
+      $("marketQRResult").textContent =
+        matches.length > 1
+          ? "Duplicate QR Code!"
+          : "❌ Perfume မတွေ့ပါ။";
+
       return false;
+
     }
+
     const p = matches[0];
+
     selectedPerfume = p;
+
     $("manualMarketQR").value = p.qrCode;
-    $("marketQRResult").textContent = "✅ QR Scan Successful\n\n" + p.name + "\n" + (p.category || "UNCATEGORIZED") + "\n" + (p.bottleMl || "—") + " ml\n" + p.qrCode;
-    $("loadMarketQRPerfume").classList.remove("hidden");
+
+    $("marketQRResult").textContent =
+
+      "✅ QR Scan Successful\n\n" +
+      p.name + "\n" +
+      (p.category || "UNCATEGORIZED") + "\n" +
+      (p.bottleMl || "—") + " ml\n" +
+      p.qrCode;
+
+    $("loadMarketQRPerfume")
+      .classList.remove("hidden");
+
     return true;
+
   }
 
   async function startScanner() {
-    if (scanner || cameraStarting || stopping) return;
-    if (!window.isSecureContext) { alert("Camera သုံးရန် HTTPS လိုအပ်ပါသည်။"); return; }
-    if (typeof Html5Qrcode === "undefined") { alert("QR Scanner Library မရသေးပါ။"); return; }
-    try {
-      selectedPerfume = null;
-      scanLocked = false;
-      $("startMarketQR").disabled = true;
-      $("loadMarketQRPerfume").classList.add("hidden");
-      $("marketQRReader").classList.remove("hidden");
-      $("marketQRResult").textContent = "QR Sticker ကို Camera ရှေ့ထားပါ။";
-      scanner = new Html5Qrcode("marketQRReader", { formatsToSupport: [Html5QrcodeSupportedFormats.QR_CODE], verbose: false });
-      cameraStarting = scanner.start(
-        { facingMode: "environment" },
-        { fps: 15, qrbox: function(w, h) { const s = Math.floor(Math.min(w, h) * 0.75); return { width: s, height: s }; } },
-        async decodedText => {
-          if (scanLocked || stopping) return;
-          if (!findPerfumeByQR(decodedText)) return;
-          scanLocked = true;
-          try { await stopScanner(); if (navigator.vibrate) navigator.vibrate(100); } catch (error) { showError(error); }
-        },
-        () => {}
-      );
-      await cameraStarting;
-    } catch (error) {
-      try { await stopScanner(); } catch {}
-      $("startMarketQR").disabled = false;
-      showError("Camera ဖွင့်၍မရပါ။ " + String(error));
-    } finally { cameraStarting = null; }
+
+  if (scanner || cameraStarting || stopping) {
+    return;
   }
 
-  $("loadMarketQRPerfume").addEventListener("click", () => {
-    if (!selectedPerfume) return;
-    const name = String(selectedPerfume.name).trim().toLowerCase();
-    const index = getSaved().findIndex(p => String(p.name || "").trim().toLowerCase() === name);
-    if (index < 0) { alert("Perfume စာရင်းမတွေ့ပါ။"); return; }
-    setPricingMode("direct");
-    loadItem(index);
-    panel.classList.add("hidden");
-  });
+  if (!window.isSecureContext) {
 
-  $("printSampleQR").addEventListener("click", () => printPerfumeQR(5));
-  $("printAllQR").addEventListener("click", () => printPerfumeQR(Infinity));
-  $("startMarketQR").addEventListener("click", startScanner);
-  $("stopMarketQR").addEventListener("click", () => stopScanner().catch(showError));
-  $("findMarketQR").addEventListener("click", () => findPerfumeByQR($("manualMarketQR").value));
-  $("manualMarketQR").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); findPerfumeByQR(e.target.value); } });
+    alert("Camera သုံးရန် HTTPS လိုအပ်ပါသည်။");
+    return;
+
+  }
+
+  if (typeof Html5Qrcode === "undefined") {
+
+    alert("QR Scanner Library မရသေးပါ။");
+    return;
+
+  }
+
+  try {
+
+    selectedPerfume = null;
+    scanLocked = false;
+
+    $("startMarketQR").disabled = true;
+
+    $("loadMarketQRPerfume")
+      .classList.add("hidden");
+
+    $("marketQRReader")
+      .classList.remove("hidden");
+
+    $("marketQRResult").textContent =
+      "QR Sticker ကို Camera ရှေ့ထားပါ။";
+
+    scanner = new Html5Qrcode(
+      "marketQRReader",
+      {
+        formatsToSupport: [
+          Html5QrcodeSupportedFormats.QR_CODE
+        ],
+        verbose: false
+      }
+    );
+
+    cameraStarting = scanner.start(
+
+      // နောက်ဘက် Camera အလိုအလျောက်ဖွင့်ရန်
+
+      {
+        facingMode: "environment"
+      },
+
+      {
+        fps: 15,
+
+        qrbox: function(width, height) {
+
+          const size = Math.floor(
+            Math.min(width, height) * 0.75
+          );
+
+          return {
+            width: size,
+            height: size
+          };
+
+        }
+      },
+
+      // QR ဖတ်မိသောအခါ
+
+      async decodedText => {
+
+        if (scanLocked || stopping) return;
+
+        if (!findPerfumeByQR(decodedText)) {
+          return;
+        }
+
+        scanLocked = true;
+
+        try {
+
+          await stopScanner();
+
+          if (navigator.vibrate) {
+            navigator.vibrate(100);
+          }
+
+        } catch (error) {
+
+          showError(error);
+
+        }
+
+      },
+
+      () => {}
+
+    );
+
+    await cameraStarting;
+
+  } catch (error) {
+
+    try {
+      await stopScanner();
+    } catch {}
+
+    $("startMarketQR").disabled = false;
+
+    showError(
+      "Camera ဖွင့်၍မရပါ။ " +
+      String(error)
+    );
+
+  } finally {
+
+    cameraStarting = null;
+
+  }
+
+}
+
+  // =========================================
+  // OPEN MATCHED PERFUME IN CALCULATOR
+  // =========================================
+
+  $("loadMarketQRPerfume")
+    .addEventListener("click", () => {
+
+      if (!selectedPerfume) return;
+
+      const name = String(selectedPerfume.name)
+        .trim().toLowerCase();
+
+      const index = getSaved().findIndex(p =>
+        String(p.name || "")
+          .trim().toLowerCase() === name
+      );
+
+      if (index < 0) {
+
+        alert("Perfume စာရင်းမတွေ့ပါ။");
+        return;
+
+      }
+
+      setPricingMode("direct");
+
+      loadItem(index);
+
+      panel.classList.add("hidden");
+
+    });
+
+  // =========================================
+  // BUTTON EVENTS
+  // =========================================
+
+  $("printSampleQR").addEventListener(
+    "click",
+    () => printPerfumeQR(5)
+  );
+
+  $("printAllQR").addEventListener(
+    "click",
+    () => printPerfumeQR(Infinity)
+  );
+
+  $("startMarketQR").addEventListener(
+    "click",
+    startScanner
+  );
+
+  $("stopMarketQR").addEventListener(
+    "click",
+    () => stopScanner().catch(showError)
+  );
+
+  $("findMarketQR").addEventListener(
+    "click",
+    () => findPerfumeByQR(
+      $("manualMarketQR").value
+    )
+  );
+
+  $("manualMarketQR").addEventListener(
+    "keydown",
+    e => {
+
+      if (e.key === "Enter") {
+
+        e.preventDefault();
+
+        findPerfumeByQR(e.target.value);
+
+      }
+
+    }
+  );
+
 })();
-</script>
+</script>  
 </body>
 </html>
