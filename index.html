@@ -5314,5 +5314,183 @@ async function stopScanner() {
 })();
 </script>
 </script>
+<!-- ============================================================ -->
+<!-- BUNDLE SET SMOOTH PICKER & INSTANT PER-ITEM PRICE FIX        -->
+<!-- ============================================================ -->
+<script>
+(() => {
+  if (window.__bundleSmoothFixApplied) return;
+  window.__bundleSmoothFixApplied = true;
+
+  // 1. Add quick Clear (×) button to each of the 5 slots
+  for (let i = 0; i < 5; i++) {
+    const slotEl = $(`bundlePerfume${i}`)?.closest(".bundle-slot");
+    const h3 = slotEl?.querySelector("h3");
+    if (h3 && !h3.querySelector(".bundle-clear-slot")) {
+      h3.style.display = "flex";
+      h3.style.justifyContent = "space-between";
+      h3.style.alignItems = "center";
+      h3.insertAdjacentHTML(
+        "beforeend",
+        `<button type="button" class="secondary bundle-clear-slot" data-slot="${i}" style="padding:2px 8px;font-size:11px;border-radius:8px" title="Clear this slot">×</button>`
+      );
+    }
+  }
+
+  document.querySelectorAll(".bundle-clear-slot").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const i = btn.dataset.slot;
+      if ($(`bundleSearch${i}`)) $(`bundleSearch${i}`).value = "";
+      if ($(`bundlePerfume${i}`)) $(`bundlePerfume${i}`).value = "";
+      renderBundlePickers();
+      calculateBundle();
+    });
+  });
+
+  // 2. Fix renderBundlePickers so selecting or LIVE sync never wipes your current pick
+  renderBundlePickers = function () {
+    const catalog = getPerfumeCatalog()
+      .slice()
+      .sort((a, b) => String(a.name || "").localeCompare(String(b.name || ""), undefined, { sensitivity: "base" }));
+
+    for (let slot = 0; slot < 5; slot++) {
+      const sel = $(`bundlePerfume${slot}`);
+      const search = $(`bundleSearch${slot}`);
+      if (!sel) continue;
+
+      const previous = String(sel.value || "");
+      const q = String(search?.value || "").trim().toLowerCase();
+      let list = q ? catalog.filter(x => String(x.name || "").toLowerCase().includes(q)) : catalog;
+
+      // Always keep currently selected perfume in the dropdown even if search text doesn't match
+      if (previous && !list.some(x => String(x.name || "").trim().toLowerCase() === previous)) {
+        const picked = catalog.find(x => String(x.name || "").trim().toLowerCase() === previous);
+        if (picked) list = [picked, ...list];
+      }
+
+      sel.innerHTML =
+        '<option value="">— Perfume ရွေးပါ —</option>' +
+        list
+          .map(x => {
+            const name = String(x.name || "");
+            const key = name.trim().toLowerCase();
+            return `<option value="${escapeHtml(key)}">${escapeHtml(name)} — ${Number(x.fullPrice || 0).toLocaleString()} Ks</option>`;
+          })
+          .join("");
+
+      if (previous && Array.from(sel.options).some(o => o.value === previous)) {
+        sel.value = previous;
+      } else if (q && list.length && document.activeElement === search) {
+        // Only auto-pick first search result while actively typing in that search box
+        sel.value = String(list[0].name || "").trim().toLowerCase();
+      }
+    }
+    calculateBundle();
+  };
+
+  // 3. When user picks a perfume from dropdown, clear search filter so all perfumes stay available next time
+  document.querySelectorAll(".bundle-perfume").forEach(sel => {
+    sel.addEventListener("change", () => {
+      const slot = sel.dataset.slot;
+      const search = $(`bundleSearch${slot}`);
+      if (search && search.value.trim() !== "") {
+        search.value = "";
+        renderBundlePickers();
+      } else {
+        calculateBundle();
+      }
+    });
+  });
+
+  // 4. Show immediate per-item price & partial running total even before all 5 perfumes are chosen
+  const origCalculateBundle = calculateBundle;
+  calculateBundle = function () {
+    const res = origCalculateBundle.apply(this, arguments);
+    if (res) return res; // Full 5/5 valid calculation already rendered by original function
+
+    const ml = bundleSelectedMl();
+    const margin = bundleMarginPct();
+    const roundStep = bundleRoundStep();
+    const bottleCost = bundleBottleCostValue();
+    const delivery = 5000;
+
+    const chosenRows = [];
+    for (let i = 0; i < 5; i++) {
+      const p = getBundlePerfumeByKey($(`bundlePerfume${i}`)?.value);
+      if (!p) continue;
+      const full = Number(p.fullPrice);
+      const bottleMl = Number(p.bottleMl);
+      const valid = Number.isFinite(full) && full >= 0 && Number.isFinite(bottleMl) && bottleMl > 0 && ml > 0;
+      const liquid = valid ? (full / bottleMl) * ml : null;
+      chosenRows.push({ slot: i + 1, p, liquid });
+
+      if ($(`bundleCost${i}`)) {
+        if (liquid === null) {
+          $(`bundleCost${i}`).textContent = "Liquid cost: Bottle ml / cost မမှန်ပါ";
+        } else if (bottleCost !== null) {
+          const itemWithMargin = (liquid + bottleCost) * (1 + margin / 100);
+          $(`bundleCost${i}`).innerHTML = `Liquid: <strong>${ks(liquid)}</strong> • 1-bottle (+Margin): <strong>${ks(itemWithMargin)}</strong>`;
+        } else {
+          $(`bundleCost${i}`).textContent = `Liquid cost: ${ks(liquid)} • ${bottleMl}ml bottle`;
+        }
+      }
+    }
+
+    const itemRoot = $("bundleItemBreakdown");
+    if (!itemRoot) return null;
+
+    if (!chosenRows.length) {
+      itemRoot.innerHTML = "";
+      return null;
+    }
+
+    // Check duplicate warning
+    const keys = chosenRows.map(r => String(r.p.name || "").trim().toLowerCase());
+    const hasDuplicate = keys.length !== new Set(keys).size;
+
+    // Render breakdown cards immediately for whatever items are currently selected (1 to 4 items)
+    const deliShare = delivery / chosenRows.length;
+    itemRoot.innerHTML = chosenRows
+      .map(r => {
+        if (r.liquid === null) {
+          return `<div class="bundle-item-row"><span><strong>${r.slot}. ${escapeHtml(r.p.name)}</strong></span><small>Data error</small><small>—</small><small>—</small></div>`;
+        }
+        const bCost = bottleCost ?? 0;
+        const baseWithDeli = r.liquid + bCost + deliShare;
+        const withMargin = baseWithDeli * (1 + margin / 100);
+        return `<div class="bundle-item-row">
+          <span><strong>Slot ${r.slot}. ${escapeHtml(r.p.name)}</strong><br><small>${ml}ml liquid + bottle ${ks(bCost)}</small></span>
+          <small>Liquid<br><strong>${ks(r.liquid)}</strong></small>
+          <small>Base (w/ deli)<br><strong>${ks(baseWithDeli)}</strong></small>
+          <small>+ ${margin}% Margin<br><strong>${ks(withMargin)}</strong></small>
+        </div>`;
+      })
+      .join("");
+
+    // Also update running subtotal on the summary cards so numbers are never blank while picking
+    if (!hasDuplicate && chosenRows.every(r => r.liquid !== null) && bottleCost !== null) {
+      const liquidSum = chosenRows.reduce((s, r) => s + r.liquid, 0);
+      const bottlesSum = bottleCost * chosenRows.length;
+      const baseSum = liquidSum + delivery + bottlesSum;
+      const profitSum = baseSum * (margin / 100);
+      const beforeRoundSum = baseSum + profitSum;
+      const roundedSum = roundUp(beforeRoundSum, roundStep);
+
+      $("bundleLiquidTotal").textContent = ks(liquidSum);
+      $("bundleBottlesTotal").textContent = ks(bottlesSum);
+      $("bundleBaseCost").textContent = ks(baseSum);
+      $("bundleProfit").textContent = ks(profitSum);
+      $("bundleBeforeRound").textContent = ks(beforeRoundSum);
+      $("bundleRoundedPrice").textContent = ks(roundedSum);
+      $("bundleSellingPrice").textContent = `${ks(roundedSum)} (${chosenRows.length}/5)`;
+      $("bundleHeroHint").textContent = `${chosenRows.length}/5 ရွေးပြီးပါပြီ — နောက်ထပ် ${5 - chosenRows.length} မျိုး ထပ်ရွေးပါ`;
+    }
+
+    return null;
+  };
+
+  renderBundlePickers();
+})();
+</script>
 </body>
 </html>
