@@ -6280,5 +6280,229 @@ async function stopScanner() {
   renderBillCart();
 })();
 </script>
+<!-- ============================================================ -->
+<!-- CONSIGNMENT TARGET NET MARGIN (CATEGORY & COST LIMIT RULE)   -->
+<!-- ============================================================ -->
+<script>
+(() => {
+  if (window.__consignTargetAutoRuleApplied) return;
+  window.__consignTargetAutoRuleApplied = true;
+
+  const CONSIGN_TARGET_RULE_KEY = "perfumeConsignTargetNetMarginRulesV1";
+  const DEFAULT_CONSIGN_TARGET_RULES = {
+    uaeLimit: 150000,
+    uaeLowTarget: 30,
+    uaeHighTarget: 25,
+
+    designerLimit: 200000,
+    designerLowTarget: 30,
+    designerHighTarget: 25,
+
+    nicheTarget: 25
+  };
+
+  function readConsignTargetRules() {
+    let saved = {};
+    try { saved = JSON.parse(localStorage.getItem(CONSIGN_TARGET_RULE_KEY) || "{}") || {}; } catch {}
+    return { ...DEFAULT_CONSIGN_TARGET_RULES, ...saved };
+  }
+
+  function getConsignTargetDefault(category, fullPrice) {
+    const r = readConsignTargetRules();
+    const cat = String(category || "").trim().toUpperCase();
+    const cost = Number(fullPrice);
+    if (cat === "UAE") {
+      return cost <= Number(r.uaeLimit) ? Number(r.uaeLowTarget) : Number(r.uaeHighTarget);
+    }
+    if (cat === "DESIGNER") {
+      return cost <= Number(r.designerLimit) ? Number(r.designerLowTarget) : Number(r.designerHighTarget);
+    }
+    if (cat === "NICHE") {
+      return Number(r.nicheTarget);
+    }
+    return null;
+  }
+
+  // 1. Add "Use Auto Default" button & hint under Target Net Margin (%)
+  const targetInput = $("targetMargin");
+  const targetLabel = targetInput?.closest("label");
+  let targetManual = false;
+
+  if (targetLabel && !targetLabel.querySelector("#useConsignTargetAutoBtn")) {
+    targetInput.insertAdjacentHTML(
+      "afterend",
+      `
+      <button type="button" id="useConsignTargetAutoBtn" class="secondary">Use Auto Default</button>
+      <small id="consignTargetAutoHint" style="color:var(--muted);font-size:11px">Category နှင့် Cost Limit အလိုက် Target Net Margin % အလိုအလျောက် ပြောင်းပါမည်</small>
+      `
+    );
+  }
+
+  function applyConsignTargetAutoDefault() {
+    const cat = $("pricingCategory")?.value || "";
+    const cost = n("fullPrice");
+    const def = getConsignTargetDefault(cat, cost);
+    const hint = $("consignTargetAutoHint");
+
+    if (def === null) {
+      if (hint) hint.textContent = "Category ရွေးထားရင် Cost Limit အလိုက် Target Net Margin % အလိုအလျောက် ပြောင်းပါမည်";
+      return;
+    }
+
+    if (!targetManual && $("targetMargin")) {
+      $("targetMargin").value = def;
+    }
+
+    if (hint) {
+      hint.textContent = targetManual
+        ? `Manual Target Margin သုံးနေပါသည် (Auto Default: ${def}%)`
+        : `${cat.toUpperCase()} (${ks(cost)}) → Auto Target Net Margin: ${def}%`;
+    }
+  }
+
+  // 2. Add separate "Consignment Target Net Margin Setting" box in Admin
+  const existingSettingBox = $("autoMarginRuleGrid")?.closest(".bottle-default-box");
+  if (existingSettingBox && !document.getElementById("consignTargetRuleGrid")) {
+    const consignBox = document.createElement("div");
+    consignBox.className = "bottle-default-box";
+    consignBox.style.marginTop = "14px";
+    consignBox.innerHTML = `
+      <h3 style="margin:0 0 6px">Consignment Target Net Margin Setting</h3>
+      <p style="font-size:12px;color:#6b7280;margin:0 0 10px">Category နှင့် Full Bottle Cost Limit အလိုက် Consignment Target Net Margin (%) သတ်မှတ်ရန် (Direct / Full Size ကို မထိပါ)</p>
+      <div id="consignTargetRuleGrid"></div>
+      <div class="admin-editor-actions">
+        <button type="button" id="resetConsignTargetRules" class="secondary">Reset Defaults</button>
+        <button type="button" id="saveConsignTargetRules" class="primary-btn">Save Consign Target Rules</button>
+      </div>
+      <p id="consignTargetRuleMsg" class="admin-msg"></p>
+    `;
+    existingSettingBox.insertAdjacentElement("afterend", consignBox);
+  }
+
+  function renderConsignTargetRuleSettings() {
+    const grid = $("consignTargetRuleGrid");
+    if (!grid) return;
+    const r = readConsignTargetRules();
+    const field = (key, label) => `
+      <label>
+        <span>${label}</span>
+        <input type="number" data-consign-target-rule="${key}" min="0" ${key.endsWith("Limit") ? 'step="1000"' : 'max="99" step="0.5"'} value="${r[key]}">
+      </label>
+    `;
+    grid.innerHTML = `
+      <h4 style="margin:8px 0 6px;font-size:13px">UAE</h4>
+      <div class="grid">
+        ${field("uaeLimit", "Cost Limit (Ks)")}
+        ${field("uaeLowTarget", "Below / Equal Target Net Margin %")}
+        ${field("uaeHighTarget", "Above Target Net Margin %")}
+      </div>
+      <h4 style="margin:12px 0 6px;font-size:13px">DESIGNER</h4>
+      <div class="grid">
+        ${field("designerLimit", "Cost Limit (Ks)")}
+        ${field("designerLowTarget", "Below / Equal Target Net Margin %")}
+        ${field("designerHighTarget", "Above Target Net Margin %")}
+      </div>
+      <h4 style="margin:12px 0 6px;font-size:13px">NICHE</h4>
+      <div class="grid">
+        ${field("nicheTarget", "Target Net Margin %")}
+      </div>
+    `;
+  }
+
+  $("saveConsignTargetRules")?.addEventListener("click", () => {
+    const rules = {};
+    const fields = document.querySelectorAll("[data-consign-target-rule]");
+    for (const input of fields) {
+      if (input.value.trim() === "" || !input.checkValidity()) {
+        alert("Target Net Margin / Cost Limit တန်ဖိုး ပြန်စစ်ပါ။");
+        input.focus();
+        return;
+      }
+      rules[input.dataset.consignTargetRule] = Number(input.value);
+    }
+    try {
+      localStorage.setItem(CONSIGN_TARGET_RULE_KEY, JSON.stringify(rules));
+    } catch {
+      alert("Browser Storage တွင် သိမ်း၍မရပါ။");
+      return;
+    }
+    applyConsignTargetAutoDefault();
+    calculate();
+    if ($("consignTargetRuleMsg")) {
+      $("consignTargetRuleMsg").textContent = "Consignment Target Net Margin Rules သိမ်းပြီးပါပြီ။";
+      $("consignTargetRuleMsg").className = "admin-msg success";
+    }
+  });
+
+  $("resetConsignTargetRules")?.addEventListener("click", () => {
+    if (!confirm("Consignment Target Net Margin Rules ကို မူလ Default ပြန်ထားမလား?")) return;
+    localStorage.removeItem(CONSIGN_TARGET_RULE_KEY);
+    renderConsignTargetRuleSettings();
+    applyConsignTargetAutoDefault();
+    calculate();
+    if ($("consignTargetRuleMsg")) {
+      $("consignTargetRuleMsg").textContent = "မူလ Default ပြန်ထားပြီးပါပြီ။";
+      $("consignTargetRuleMsg").className = "admin-msg success";
+    }
+  });
+
+  // 3. Hook into Load Item, Category Change, Full Price Input, and Manual Edit
+  const origLoadItem = loadItem;
+  loadItem = function (index) {
+    targetManual = false;
+    origLoadItem.apply(this, arguments);
+    applyConsignTargetAutoDefault();
+    calculate();
+  };
+
+  const origRemotePricing = applyRemotePerfumeToPricing;
+  applyRemotePerfumeToPricing = function (item, options) {
+    const res = origRemotePricing.apply(this, arguments);
+    if (res && !targetManual) {
+      applyConsignTargetAutoDefault();
+      calculate();
+    }
+    return res;
+  };
+
+  $("pricingCategory")?.addEventListener("change", () => {
+    targetManual = false;
+    applyConsignTargetAutoDefault();
+    calculate();
+  });
+
+  $("fullPrice")?.addEventListener("input", () => {
+    applyConsignTargetAutoDefault();
+    calculate();
+  }, true);
+
+  $("targetMargin")?.addEventListener("input", () => {
+    targetManual = true;
+    applyConsignTargetAutoDefault();
+  }, true);
+
+  $("useConsignTargetAutoBtn")?.addEventListener("click", () => {
+    targetManual = false;
+    applyConsignTargetAutoDefault();
+    markPricingDirty();
+    calculate();
+  });
+
+  // Also apply when Admin changes Category or Full Price in Consignment mode
+  ["adminCategory", "adminFullPrice", "adminMode"].forEach(id => {
+    $(id)?.addEventListener("change", () => {
+      if ($("adminMode")?.value !== "consignment") return;
+      const def = getConsignTargetDefault($("adminCategory")?.value, n("adminFullPrice"));
+      if (def !== null && $("adminTargetMargin")) {
+        $("adminTargetMargin").value = def;
+      }
+    });
+  });
+
+  renderConsignTargetRuleSettings();
+  applyConsignTargetAutoDefault();
+  calculate();
+})();
+</script>
 </body>
 </html>
