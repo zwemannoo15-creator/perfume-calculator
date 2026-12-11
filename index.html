@@ -5186,6 +5186,132 @@ async function stopScanner() {
   );
 
 })();
-</script>  
+</script> 
+<!-- ========================================== -->
+<!-- CONSIGNMENT FULL SIZE (COST + PROFIT% / (1 - FEE%)) -->
+<!-- ========================================== -->
+<script>
+(() => {
+  if (document.getElementById("consignFullSizeBox")) return;
+
+  // 1. Add Profit % input inside Consignment inputs
+  const targetMarginLabel = $("targetMargin")?.closest("label");
+  if (targetMarginLabel) {
+    targetMarginLabel.insertAdjacentHTML(
+      "afterend",
+      `
+      <label class="consignment-only">
+        <span>Full Size Profit on Cost (%)</span>
+        <input id="consignFullProfitPct" type="number" min="0" max="200" step="1" value="30" />
+        <small style="color:var(--muted);font-size:11px">Fee နုတ်ပြီး Cost ပေါ် ကျန်မည့် Profit %</small>
+      </label>
+      `
+    );
+  }
+
+  // 2. Add Full Size Consignment Result Card below All Decant Prices
+  const mlSection = $("mlPriceSection");
+  if (mlSection) {
+    mlSection.insertAdjacentHTML(
+      "afterend",
+      `
+      <div id="consignFullSizeBox" class="consignment-only" style="margin-top:14px;padding:15px;border:1px solid #a7f3d0;border-radius:18px;background:#f0fdf4">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;margin-bottom:10px">
+          <div>
+            <h3 style="margin:0;font-size:16px;color:#065f46">Full Size — Consignment ဆိုင်တင်ဈေး</h3>
+            <p id="consignFullHint" style="margin:2px 0 0;font-size:12px;color:#047857">Price ပေါ်မှ 15% Consign Fee နုတ်ပြီး Cost ပေါ် 30% Profit ကျန်အောင် တွက်ထားပါသည်။</p>
+          </div>
+          <div id="consignFullPrice" style="font-size:24px;font-weight:900;color:#065f46;background:#fff;border:1px solid #a7f3d0;padding:8px 14px;border-radius:12px;white-space:nowrap">0 Ks</div>
+        </div>
+        <div class="stats">
+          <div class="stat"><span>Full Bottle Cost</span><strong id="consignFullCost">0 Ks</strong></div>
+          <div class="stat"><span>Target Exact Price</span><strong id="consignFullExact">0 Ks</strong></div>
+          <div class="stat"><span id="consignFullFeeLabel">Consign Fee (15%)</span><strong id="consignFullFeeAmt">0 Ks</strong></div>
+          <div class="stat"><span>Net Receipt (ပြန်ရငွေ)</span><strong id="consignFullNetReceipt">0 Ks</strong></div>
+          <div class="stat highlight"><span>Net Profit (အမြတ်)</span><strong id="consignFullProfitAmt">0 Ks</strong></div>
+          <div class="stat highlight"><span>Profit % on Cost</span><strong id="consignFullProfitPctShow">30.0%</strong></div>
+        </div>
+      </div>
+      `
+    );
+  }
+
+  // 3. Calculation logic: Selling Price = Cost * (1 + profit%) / (1 - fee%)
+  function updateConsignFullSize() {
+    const box = $("consignFullSizeBox");
+    if (!box) return;
+    box.classList.toggle("hidden", mode !== "consignment");
+    if (mode !== "consignment") return;
+
+    const cost = Math.max(0, n("fullPrice"));
+    const feePct = clamp(n("consignment"), 0, 99);
+    const profitPct = Math.max(0, n("consignFullProfitPct"));
+    const roundTo = Math.max(1, n("roundTo"));
+
+    const feeRate = feePct / 100;
+    const profitRate = profitPct / 100;
+    const targetNet = cost * (1 + profitRate);
+    const exactPrice = (1 - feeRate) > 0 ? targetNet / (1 - feeRate) : 0;
+    const recommended = roundUp(exactPrice, roundTo);
+    const feeAmt = recommended * feeRate;
+    const netReceipt = recommended - feeAmt;
+    const netProfit = netReceipt - cost;
+    const actualProfitPct = cost > 0 ? (netProfit / cost) * 100 : 0;
+
+    $("consignFullPrice").textContent = ks(recommended);
+    $("consignFullCost").textContent = ks(cost);
+    $("consignFullExact").textContent = ks(exactPrice);
+    $("consignFullFeeLabel").textContent = `Consign Fee (${feePct}%)`;
+    $("consignFullFeeAmt").textContent = ks(feeAmt);
+    $("consignFullNetReceipt").textContent = ks(netReceipt);
+    $("consignFullProfitAmt").textContent = ks(netProfit);
+    $("consignFullProfitPctShow").textContent = `${actualProfitPct.toFixed(1)}%`;
+    $("consignFullHint").textContent = `Price ပေါ်မှ ${feePct}% Consign Fee နုတ်ပြီး Cost ပေါ် ${profitPct}% Profit ကျန်အောင် တွက်ထားပါသည်။`;
+
+    // Fix root.inner typo in original file so All Decant Prices grid renders properly
+    const mlGrid = $("mlPriceGrid");
+    if (mlGrid && mlGrid.inner && !mlGrid.innerHTML) {
+      mlGrid.innerHTML = mlGrid.inner;
+    }
+  }
+
+  // Hook into existing calculate() and updateModeUI()
+  const origCalculate = calculate;
+  calculate = function () {
+    const res = origCalculate.apply(this, arguments);
+    updateConsignFullSize();
+    return res;
+  };
+
+  const origUpdateModeUI = updateModeUI;
+  updateModeUI = function () {
+    origUpdateModeUI.apply(this, arguments);
+    updateConsignFullSize();
+  };
+
+  // Listen to input changes
+  ["fullPrice", "consignment", "consignFullProfitPct", "roundTo"].forEach(id => {
+    $(id)?.addEventListener("input", updateConsignFullSize);
+  });
+
+  // Also include Full Size (Consign) in Copy Summary
+  $("copyBtn")?.addEventListener("click", () => {
+    if (mode !== "consignment") return;
+    setTimeout(async () => {
+      const rows = STANDARD_ML.map(sz => calcConsignment(sz)).filter(x => x.hasBottleCost);
+      const text = [
+        "Perfume Calculator",
+        $("name").value.trim() || "Perfume",
+        "Mode: consignment",
+        ...rows.map(x => `${x.sizeMl}ml: ${ks(x.recommended)}`),
+        `Full Size (Consign): ${$("consignFullPrice")?.textContent || "0 Ks"}`
+      ].join("\n");
+      try { await navigator.clipboard.writeText(text); } catch {}
+    }, 10);
+  });
+
+  updateConsignFullSize();
+})();
+</script>
 </body>
 </html>
