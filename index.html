@@ -1021,7 +1021,7 @@ function renderBottleDefaultGridTarget(gridId) {
   const map = readBottleCosts();
   const featured = [2, 5, 10, 30];
   const allSizes = [...featured, ...STANDARD_ML.filter(s => !featured.includes(s))];
-  grid.inner = allSizes.map(sz => {
+  grid.innerHTML = allSizes.map(sz => {
     const val = map[String(sz)] !== undefined ? map[String(sz)] : "";
     const isFeatured = featured.includes(sz);
     return `<label class="bottle-default-card ${isFeatured ? 'featured' : ''}">
@@ -1253,7 +1253,7 @@ function renderMlTable() {
   if (mode === "fullsize") return;
   const root = $("mlPriceGrid");
   const rows = STANDARD_ML.map(size => mode === "consignment" ? calcConsignment(size) : calcDirect(size));
-  root.inner = rows.map(r => {
+  root.innerHTML = rows.map(r => {
     if (!r.hasBottleCost) return `<div class="ml-price-card"><span>${r.sizeMl}ml</span><strong>—</strong><small>Bottle + Pack ဈေးမသိသေး</small></div>`;
     return `<div class="ml-price-card"><span>${r.sizeMl}ml</span><strong>${ks(r.recommended)}</strong><small>Bottle ${ks(r.packCost)} • Profit ${ks(r.netProfit)}</small></div>`;
   }).join("");
@@ -5312,7 +5312,6 @@ async function stopScanner() {
 
   updateConsignFullSize();
 })();
-</script>
 </script>
 <!-- ============================================================ -->
 <!-- BUNDLE SET SMOOTH PICKER & INSTANT PER-ITEM PRICE FIX        -->
