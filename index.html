@@ -441,7 +441,7 @@ footer{margin-top:24px;text-align:center;font-size:12px;color:var(--muted)}
       <label>
         <span>Direct Margin (%) - Default</span>
         <div style="display:flex;gap:6px;align-items:center">
-          <input id="loDirectMargin" type="number" min="0" max="100" step="0.5" value="15" style="flex:1" />
+          <input id="loDirectMargin" type="number" min="0" max="100" step="0.5" value="45" style="flex:1" />
           <select id="loDirectMarginPreset" style="width:105px;padding:11px 6px">
             <option value="15">15%</option>
             <option value="20">20%</option>
@@ -1507,7 +1507,7 @@ function getPerfumeCatalog() {
 }
 
 // ---------------- Leftover Bottle Module (ပုလင်းလက်ကျန်ဖြတ်) ----------------
-const LEFTOVER_DIRECT_MARGIN_KEY = "perfumeLoDirectMarginDefaultV1";
+const LEFTOVER_DIRECT_MARGIN_KEY = "perfumeLoDirectMarginDefaultV2";
 
 function leftoverDirectMarginDefault() {
   let v = 45;
@@ -1535,7 +1535,7 @@ function syncLeftoverPreset(val) {
   const presetSel = $("loDirectMarginPreset");
   if (!presetSel) return;
   const s = String(val);
-  if (["10", "15", "20", "25", "30"].includes(s)) presetSel.value = s;
+  if (["10", "15", "20", "25", "30", "45"].includes(s)) presetSel.value = s;
   else presetSel.value = "custom";
 }
 
