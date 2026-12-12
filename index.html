@@ -5915,14 +5915,50 @@ async function stopScanner() {
       return;
     }
     wrap.innerHTML = billCart.map((item, idx) => {
-      const mlNote = item.isFull ? `${item.qty} Full Bottle` : `${item.mlEach}ml × ${item.qty} = ${item.mlEach * item.qty}ml နုတ်မည်`;
-      return `<div class="bundle-item-row" style="margin-bottom:6px">
-        <span><strong>${idx + 1}. ${escapeHtml(item.name)}</strong><br><small>${escapeHtml(item.sizeLabel)} • ${mlNote}</small></span>
-        <small>Unit<br><strong>${ks(item.unitPrice)}</strong></small>
-        <small>Subtotal<br><strong>${ks(item.unitPrice * item.qty)}</strong></small>
+      const lineAmt = (Number(item.unitPrice) || 0) * (Number(item.qty) || 1);
+      const mlNote = item.isFull
+        ? `${item.qty} Full Bottle`
+        : `${item.mlEach}ml × ${item.qty} = ${Number((item.mlEach * item.qty).toFixed(2))}ml နုတ်မည်`;
+
+      return `<div class="bundle-item-row" style="margin-bottom:6px;gap:8px;align-items:center;flex-wrap:wrap">
+        <span style="flex:1;min-width:160px">
+          <strong>${idx + 1}. ${escapeHtml(item.name)}</strong><br>
+          <small>${escapeHtml(item.sizeLabel)} • ${mlNote} • Unit: ${ks(item.unitPrice)}</small>
+        </span>
+        <label style="display:flex;flex-direction:column;font-size:11px;width:68px">
+          <span>Qty</span>
+          <input type="number" min="1" step="1" value="${item.qty}" data-cart-qty="${idx}" style="padding:4px 6px;font-size:12px">
+        </label>
+        <label style="display:flex;flex-direction:column;font-size:11px;width:110px">
+          <span>Amt (Ks)</span>
+          <input type="number" min="0" step="50" value="${lineAmt}" data-cart-amt="${idx}" style="padding:4px 6px;font-size:12px">
+        </label>
         <button type="button" class="danger-text" style="padding:5px 9px;font-size:12px" data-del-cart="${idx}">ဖျက်</button>
       </div>`;
     }).join("");
+
+    wrap.querySelectorAll("[data-cart-qty]").forEach(inp => {
+      inp.addEventListener("input", () => {
+        const idx = Number(inp.dataset.cartQty);
+        const item = billCart[idx];
+        if (!item) return;
+        const newQty = Math.max(1, Math.round(Number(inp.value) || 1));
+        item.qty = newQty;
+        renderBillCart();
+      });
+    });
+
+    wrap.querySelectorAll("[data-cart-amt]").forEach(inp => {
+      inp.addEventListener("input", () => {
+        const idx = Number(inp.dataset.cartAmt);
+        const item = billCart[idx];
+        if (!item) return;
+        const newAmt = Math.max(0, Number(inp.value) || 0);
+        const q = Math.max(1, Number(item.qty) || 1);
+        item.unitPrice = newAmt / q;
+        updateBillTotals();
+      });
+    });
 
     wrap.querySelectorAll("[data-del-cart]").forEach(btn => {
       btn.addEventListener("click", () => {
@@ -5975,28 +6011,108 @@ async function stopScanner() {
 
   // 6. Issue Bill + Deduct Exact ml from Stock + Auto-add Credit Sale if Unpaid
   function buildReceiptText(bill) {
+    const itemLines = bill.items.flatMap((it, i) => {
+      const amt = (Number(it.unitPrice) || 0) * (Number(it.qty) || 1);
+      return [
+        `${i + 1}. ${it.name} (${it.sizeLabel})`,
+        `   Qty: ${it.qty}   |   Rate: ${ks(it.unitPrice)}   |   Amt: ${ks(amt)}`
+      ];
+    });
+
     const lines = [
-      "====================================",
-      "          PERFUME RECEIPT",
-      "====================================",
+      "==========================================",
+      "              PERFUME RECEIPT",
+      "==========================================",
       `Bill No  : ${bill.billNo}`,
       `Date     : ${formatDate(bill.date)}`,
       `Customer : ${bill.customer || "Walk-in"}`,
       bill.contact ? `Contact  : ${bill.contact}` : null,
       `Channel  : ${bill.channel === "consignment" ? "Consignment" : "Direct Sale"}`,
       `Payment  : ${bill.payment === "credit" ? "CREDIT (အကြွေး)" : "PAID (ငွေချေပြီး)"}`,
-      "------------------------------------",
-      ...bill.items.map((it, i) => `${i + 1}. ${it.name} (${it.sizeLabel}) x${it.qty}\n   ${ks(it.unitPrice)} x ${it.qty} = ${ks(it.unitPrice * it.qty)}`),
-      "------------------------------------",
+      "------------------------------------------",
+      "DESCRIPTION                 QTY        AMT",
+      "------------------------------------------",
+      ...itemLines,
+      "------------------------------------------",
       `Subtotal : ${ks(bill.sub)}`,
       bill.deli > 0 ? `Delivery : ${ks(bill.deli)}` : null,
       bill.disc > 0 ? `Discount : -${ks(bill.disc)}` : null,
       `TOTAL    : ${ks(bill.grand)}`,
       bill.note ? `Note     : ${bill.note}` : null,
-      "====================================",
-      "   Thank you for your purchase!"
+      "==========================================",
+      "       Thank you for your purchase!"
     ].filter(Boolean);
     return lines.join("\n");
+  }
+
+  function buildReceiptSlipHtml(bill) {
+    const rowsHtml = bill.items.map((it, idx) => {
+      const amt = (Number(it.unitPrice) || 0) * (Number(it.qty) || 1);
+      return `<tr>
+        <td class="c-no">${idx + 1}</td>
+        <td class="c-desc">
+          <div class="item-name">${escapeHtml(it.name)}</div>
+          <div class="item-sub">${escapeHtml(it.sizeLabel)} @ ${escapeHtml(ks(it.unitPrice))}</div>
+        </td>
+        <td class="c-qty">${escapeHtml(String(it.qty))}</td>
+        <td class="c-amt">${escapeHtml(ks(amt))}</td>
+      </tr>`;
+    }).join("");
+
+    return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${escapeHtml(bill.billNo)}</title>
+      <style>
+        body{font-family:system-ui,-apple-system,sans-serif;padding:20px;color:#111827;background:#fff}
+        .slip{max-width:420px;margin:0 auto;border:1.5px solid #111827;padding:16px;border-radius:8px}
+        .hdr{text-align:center;border-bottom:1.5px dashed #374151;padding-bottom:10px;margin-bottom:10px}
+        .hdr h2{margin:0;font-size:18px;letter-spacing:.5px}
+        .meta{font-size:12px;margin-bottom:12px;line-height:1.5}
+        table{width:100%;border-collapse:collapse;font-size:12.5px}
+        th{background:#f3f4f6;border-top:1.5px solid #111827;border-bottom:1.5px solid #111827;padding:7px 6px}
+        td{border-bottom:1px dashed #d1d5db;padding:7px 6px;vertical-align:top}
+        .c-no{width:24px;text-align:center;color:#4b5563}
+        .c-desc{text-align:left}
+        .c-qty{width:46px;text-align:center;font-weight:700;white-space:nowrap}
+        .c-amt{width:96px;text-align:right;font-weight:700;white-space:nowrap}
+        .item-name{font-weight:700;color:#111827}
+        .item-sub{font-size:11px;color:#6b7280;margin-top:2px}
+        .sum{margin-top:12px;font-size:13px}
+        .sum-row{display:flex;justify-content:space-between;padding:3px 0}
+        .sum-total{display:flex;justify-content:space-between;font-size:15px;font-weight:800;border-top:1.5px solid #111827;margin-top:6px;padding-top:8px}
+        .note{margin-top:10px;font-size:11.5px;color:#374151;background:#f9fafb;padding:8px;border-radius:6px}
+        .ftr{text-align:center;margin-top:12px;font-size:12px;color:#4b5563}
+        @media print{.no-print{display:none}}
+      </style></head><body>
+      <div class="no-print" style="max-width:420px;margin:0 auto 12px;text-align:right">
+        <button onclick="window.print()" style="padding:8px 14px;cursor:pointer;font-weight:600">Print / Save PDF</button>
+      </div>
+      <div class="slip">
+        <div class="hdr"><h2>PERFUME RECEIPT</h2></div>
+        <div class="meta">
+          <div><b>Bill No:</b> ${escapeHtml(bill.billNo)} &nbsp;|&nbsp; <b>Date:</b> ${escapeHtml(formatDate(bill.date))}</div>
+          <div><b>Customer:</b> ${escapeHtml(bill.customer || "Walk-in")}${bill.contact ? ` (${escapeHtml(bill.contact)})` : ""}</div>
+          <div><b>Channel:</b> ${bill.channel === "consignment" ? "Consignment" : "Direct Sale"} &nbsp;|&nbsp; <b>Payment:</b> ${bill.payment === "credit" ? "CREDIT" : "PAID"}</div>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th class="c-no">#</th>
+              <th class="c-desc">Description</th>
+              <th class="c-qty">Qty</th>
+              <th class="c-amt">Amt</th>
+            </tr>
+          </thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+        <div class="sum">
+          <div class="sum-row"><span>Subtotal</span><span>${escapeHtml(ks(bill.sub))}</span></div>
+          ${bill.deli > 0 ? `<div class="sum-row"><span>Delivery</span><span>${escapeHtml(ks(bill.deli))}</span></div>` : ""}
+          ${bill.disc > 0 ? `<div class="sum-row"><span>Discount</span><span>-${escapeHtml(ks(bill.disc))}</span></div>` : ""}
+          <div class="sum-total"><span>TOTAL</span><span>${escapeHtml(ks(bill.grand))}</span></div>
+        </div>
+        ${bill.note ? `<div class="note"><b>Note:</b> ${escapeHtml(bill.note)}</div>` : ""}
+        <div class="ftr">Thank you for your purchase!</div>
+      </div>
+    </body></html>`;
   }
 
   $("billIssueBtn")?.addEventListener("click", () => {
@@ -6006,7 +6122,6 @@ async function stopScanner() {
       return;
     }
 
-    // Check stock availability warning
     const shortages = [];
     billCart.forEach(it => {
       const st = getItemStock(it.name, it.mlEach);
@@ -6022,7 +6137,6 @@ async function stopScanner() {
       return;
     }
 
-    // Deduct exact ml (or sealed bottle for full size)
     billCart.forEach(it => {
       const st = getItemStock(it.name, it.mlEach);
       if (it.isFull) {
@@ -6062,29 +6176,31 @@ async function stopScanner() {
     saveBills(bills);
     lastIssuedBill = bill;
 
-    // Auto-record into Credit Sale module if payment is "credit"
     if (payment === "credit" && typeof getCredits === "function" && typeof setCredits === "function") {
-      const summaryItems = bill.items.map(x => `${x.name} ${x.sizeLabel} x${x.qty}`).join(", ");
+      const summaryItems = bill.items.map(x =>
+        `${x.name} (${x.sizeLabel}) x${x.qty}`
+      ).join(", ");
       const credits = getCredits();
       credits.unshift({
-        id: `c_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        id: `cred_${Date.now()}`,
+        sourceBillId: bill.id,
+        billNo: bill.billNo,
+        date,
         customer,
         contact,
-        item: `[${billNo}] ${summaryItems}`,
-        amount: bill.grand,
-        saleDate: date,
-        note,
+        itemsSummary: summaryItems,
+        amount: totals.grand,
+        paidAmount: 0,
         status: "unpaid",
-        paidAt: null,
-        createdAt: new Date().toISOString()
+        note: note || `From ${bill.billNo}`
       });
       setCredits(credits);
     }
 
-    $("billReceiptPreview").textContent = buildReceiptText(bill);
+    $("billMsg").textContent = `✅ ${billNo} ထွက်ပြီးပါပြီ။ Stock နုတ်ပြီးပါပြီ။`;
+    $("billMsg").className = "admin-msg ok";
     $("billReceiptBox").classList.remove("hidden");
-    $("billMsg").textContent = `Bill ${billNo} ဖွင့်ပြီး Stock ထဲမှ နုတ်ပြီးပါပြီ${payment === "credit" ? " (Credit Sale စာရင်းထဲပါ ထည့်ပြီးပါပြီ)" : ""}။`;
-    $("billMsg").className = "admin-msg success";
+    $("billReceiptPreview").textContent = buildReceiptText(bill);
 
     billCart = [];
     renderBillCart();
@@ -6096,24 +6212,128 @@ async function stopScanner() {
   // 7. Export Receipt as PNG Image (for Viber / Messenger), Copy Text, or Print PDF
   function downloadReceiptAsPng(bill) {
     if (!bill) return;
-    const lines = buildReceiptText(bill).split("\n");
+    const width = 760;
+    const pad = 28;
+    const rowH = 38;
+    const baseLines = 13 + (bill.note ? 1 : 0);
+    const height = pad * 2 + baseLines * 26 + bill.items.length * rowH + 120;
+
     const canvas = document.createElement("canvas");
-    const width = 680;
-    const lineHeight = 28;
-    const padding = 36;
     canvas.width = width;
-    canvas.height = padding * 2 + lines.length * lineHeight;
+    canvas.height = height;
     const ctx = canvas.getContext("2d");
+
     ctx.fillStyle = "#ffffff";
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillRect(0, 0, width, height);
+
     ctx.strokeStyle = "#111827";
-    ctx.lineWidth = 3;
-    ctx.strokeRect(14, 14, canvas.width - 28, canvas.height - 28);
+    ctx.lineWidth = 2.5;
+    ctx.strokeRect(12, 12, width - 24, height - 24);
+
+    let y = pad + 10;
     ctx.fillStyle = "#111827";
-    ctx.font = "bold 19px monospace";
-    lines.forEach((line, i) => {
-      ctx.fillText(line, padding, padding + (i + 1) * lineHeight - 6);
+    ctx.font = "bold 22px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("PERFUME RECEIPT", width / 2, y);
+    y += 30;
+
+    ctx.textAlign = "left";
+    ctx.font = "15px sans-serif";
+    ctx.fillText(`Bill No: ${bill.billNo}    Date: ${formatDate(bill.date)}`, pad, y); y += 22;
+    ctx.fillText(`Customer: ${bill.customer || "Walk-in"}${bill.contact ? ` (${bill.contact})` : ""}`, pad, y); y += 22;
+    ctx.fillText(`Channel: ${bill.channel === "consignment" ? "Consignment" : "Direct Sale"}    Payment: ${bill.payment === "credit" ? "CREDIT" : "PAID"}`, pad, y); y += 26;
+
+    const colNoX = pad;
+    const colDescX = pad + 38;
+    const colQtyX = width - pad - 165;
+    const colAmtX = width - pad;
+
+    ctx.fillStyle = "#f3f4f6";
+    ctx.fillRect(pad, y - 18, width - pad * 2, 28);
+    ctx.fillStyle = "#111827";
+    ctx.font = "bold 15px sans-serif";
+    ctx.textAlign = "left";
+    ctx.fillText("#", colNoX + 4, y);
+    ctx.fillText("Description", colDescX, y);
+    ctx.textAlign = "center";
+    ctx.fillText("Qty", colQtyX, y);
+    ctx.textAlign = "right";
+    ctx.fillText("Amt", colAmtX, y);
+    y += 22;
+
+    bill.items.forEach((it, idx) => {
+      const amt = (Number(it.unitPrice) || 0) * (Number(it.qty) || 1);
+      ctx.textAlign = "left";
+      ctx.font = "bold 15px sans-serif";
+      ctx.fillStyle = "#111827";
+      ctx.fillText(String(idx + 1), colNoX + 4, y);
+      ctx.fillText(`${it.name} (${it.sizeLabel})`, colDescX, y);
+
+      ctx.textAlign = "center";
+      ctx.fillText(String(it.qty), colQtyX, y);
+
+      ctx.textAlign = "right";
+      ctx.fillText(ks(amt), colAmtX, y);
+
+      y += 18;
+      ctx.textAlign = "left";
+      ctx.font = "13px sans-serif";
+      ctx.fillStyle = "#6b7280";
+      ctx.fillText(`Rate: ${ks(it.unitPrice)}`, colDescX, y);
+      y += 22;
     });
+
+    y += 4;
+    ctx.strokeStyle = "#d1d5db";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(pad, y - 10);
+    ctx.lineTo(width - pad, y - 10);
+    ctx.stroke();
+
+    ctx.fillStyle = "#111827";
+    ctx.font = "15px sans-serif";
+    ctx.textAlign = "left";
+    ctx.fillText("Subtotal", colQtyX - 40, y);
+    ctx.textAlign = "right";
+    ctx.fillText(ks(bill.sub), colAmtX, y);
+    y += 22;
+
+    if (bill.deli > 0) {
+      ctx.textAlign = "left";
+      ctx.fillText("Delivery", colQtyX - 40, y);
+      ctx.textAlign = "right";
+      ctx.fillText(ks(bill.deli), colAmtX, y);
+      y += 22;
+    }
+    if (bill.disc > 0) {
+      ctx.textAlign = "left";
+      ctx.fillText("Discount", colQtyX - 40, y);
+      ctx.textAlign = "right";
+      ctx.fillText(`-${ks(bill.disc)}`, colAmtX, y);
+      y += 22;
+    }
+
+    ctx.font = "bold 18px sans-serif";
+    ctx.textAlign = "left";
+    ctx.fillText("TOTAL", colQtyX - 40, y + 4);
+    ctx.textAlign = "right";
+    ctx.fillText(ks(bill.grand), colAmtX, y + 4);
+    y += 32;
+
+    if (bill.note) {
+      ctx.font = "14px sans-serif";
+      ctx.fillStyle = "#374151";
+      ctx.textAlign = "left";
+      ctx.fillText(`Note: ${bill.note}`, pad, y);
+      y += 24;
+    }
+
+    ctx.fillStyle = "#4b5563";
+    ctx.font = "14px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("Thank you for your purchase!", width / 2, y + 6);
+
     const a = document.createElement("a");
     a.href = canvas.toDataURL("image/png");
     a.download = `${bill.billNo}-${(bill.customer || "receipt").replace(/\s+/g, "_")}.png`;
@@ -6136,10 +6356,7 @@ async function stopScanner() {
     if (!lastIssuedBill) return;
     const win = window.open("", "_blank", "width=460,height=680");
     if (!win) { alert("Pop-up Allow လုပ်ပေးပါ။"); return; }
-    win.document.write(`<!DOCTYPE html><html><head><title>${lastIssuedBill.billNo}</title>
-      <style>body{font-family:monospace;padding:20px;font-size:13px}pre{white-space:pre-wrap}@media print{button{display:none}}</style></head>
-      <body><button onclick="window.print()" style="padding:10px 16px;margin-bottom:12px;cursor:pointer">Print / Save PDF</button>
-      <pre>${escapeHtml(buildReceiptText(lastIssuedBill))}</pre></body></html>`);
+    win.document.write(buildReceiptSlipHtml(lastIssuedBill));
     win.document.close();
   });
 
