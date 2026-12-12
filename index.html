@@ -5693,6 +5693,7 @@ async function stopScanner() {
     <!-- SUB-TAB 3: BILL HISTORY -->
     <div id="posViewHistory" class="hidden">
       <div id="billHistorySummary" class="stats" style="margin-bottom:12px"></div>
+      <div id="billEditPanel" class="hidden" style="margin-bottom:12px"></div>
       <div id="billHistoryList" style="display:grid;gap:10px;max-height:520px;overflow-y:auto"></div>
     </div>
   </section>
@@ -6480,6 +6481,286 @@ async function stopScanner() {
   });
 
   // 9. Bill History & Cancel/Restore Stock
+  let editingBillId = null;
+
+  function applyBillStockDelta(items, sign) {
+    // sign = +1 (restore/add back to stock), sign = -1 (deduct from stock)
+    (items || []).forEach(it => {
+      const st = getItemStock(it.name, it.mlEach);
+      const q = Number(it.qty) || 0;
+      if (!q) return;
+      if (it.isFull) {
+        const nextSealed = it.isFull ? Math.max(0, st.sealedBottles + sign * q) : st.sealedBottles;
+        setItemStock(it.name, { sealedBottles: nextSealed });
+      } else {
+        const ml = (Number(it.mlEach) || 0) * q;
+        const nextOpen = Math.max(0, Number((st.openMl + sign * ml).toFixed(2)));
+        setItemStock(it.name, { openMl: nextOpen });
+      }
+    });
+  }
+
+  function syncCreditForBill(bill) {
+    if (typeof getCredits !== "function" || typeof setCredits !== "function") return;
+    const credits = getCredits();
+    const idx = credits.findIndex(c => c.sourceBillId === bill.id || c.billNo === bill.billNo);
+    const summaryItems = (bill.items || []).map(x => `${x.name} (${x.sizeLabel}) x${x.qty}`).join(", ");
+
+    if (bill.status === "cancelled") {
+      if (idx !== -1) {
+        credits[idx].status = "cancelled";
+        credits[idx].amount = 0;
+      }
+      setCredits(credits);
+      return;
+    }
+
+    if (bill.payment === "credit") {
+      if (idx !== -1) {
+        credits[idx].customer = bill.customer;
+        credits[idx].contact = bill.contact || "";
+        credits[idx].date = bill.date;
+        credits[idx].itemsSummary = summaryItems;
+        credits[idx].amount = bill.grand;
+        credits[idx].note = bill.note || `From ${bill.billNo}`;
+        if (Number(credits[idx].paidAmount || 0) >= bill.grand && bill.grand > 0) {
+          credits[idx].status = "paid";
+        } else if (credits[idx].status === "cancelled") {
+          credits[idx].status = Number(credits[idx].paidAmount || 0) > 0 ? "partial" : "unpaid";
+        }
+      } else {
+        credits.unshift({
+          id: `cred_${Date.now()}`,
+          sourceBillId: bill.id,
+          billNo: bill.billNo,
+          date: bill.date,
+          customer: bill.customer,
+          contact: bill.contact || "",
+          itemsSummary: summaryItems,
+          amount: bill.grand,
+          paidAmount: 0,
+          status: "unpaid",
+          note: bill.note || `From ${bill.billNo}`
+        });
+      }
+      setCredits(credits);
+    } else if (idx !== -1) {
+      credits.splice(idx, 1);
+      setCredits(credits);
+    }
+  }
+
+  function openBillEditor(billId) {
+    const panel = $("billEditPanel");
+    if (!panel) return;
+    const b = getBills().find(x => x.id === billId);
+    if (!b || b.status === "cancelled") return;
+
+    editingBillId = b.id;
+    const draftItems = (b.items || []).map(x => ({ ...x }));
+    const catalog = getPerfumeCatalog();
+
+    function calcDraftTotals(deliVal, discVal) {
+      const sub = draftItems.reduce((s, x) => s + (Number(x.unitPrice) || 0) * (Number(x.qty) || 1), 0);
+      const deli = Math.max(0, Number(deliVal) || 0);
+      const disc = Math.max(0, Number(discVal) || 0);
+      const grand = Math.max(0, sub + deli - disc);
+      return { sub, deli, disc, grand };
+    }
+
+    function paintEditor() {
+      const deliCur = panel.querySelector("#editBillDeli")?.value ?? (b.deli || 0);
+      const discCur = panel.querySelector("#editBillDisc")?.value ?? (b.disc || 0);
+      const t = calcDraftTotals(deliCur, discCur);
+
+      const itemsHtml = draftItems.map((it, idx) => {
+        const lineAmt = (Number(it.unitPrice) || 0) * (Number(it.qty) || 1);
+        const mlInfo = it.isFull
+          ? `${it.qty} Full Bottle`
+          : `${it.mlEach}ml × ${it.qty} = ${Number((it.mlEach * it.qty).toFixed(2))}ml`;
+        return `<div class="bundle-item-row" style="margin-bottom:6px;gap:8px;align-items:center;flex-wrap:wrap">
+          <span style="flex:1;min-width:150px">
+            <strong>${idx + 1}. ${escapeHtml(it.name)}</strong><br>
+            <small>${escapeHtml(it.sizeLabel)} • ${mlInfo} • Unit: ${ks(it.unitPrice)}</small>
+          </span>
+          <label style="display:flex;flex-direction:column;font-size:11px;width:66px">
+            <span>Qty</span>
+            <input type="number" min="1" step="1" value="${it.qty}" data-eb-qty="${idx}" style="padding:4px 6px;font-size:12px">
+          </label>
+          <label style="display:flex;flex-direction:column;font-size:11px;width:108px">
+            <span>Amt (Ks)</span>
+            <input type="number" min="0" step="50" value="${lineAmt}" data-eb-amt="${idx}" style="padding:4px 6px;font-size:12px">
+          </label>
+          <button type="button" class="danger-text" style="padding:5px 8px;font-size:12px" data-eb-del="${idx}">ဖျက်</button>
+        </div>`;
+      }).join("");
+
+      const pickerOpts = catalog.map((p, i) => `<option value="${i}">${escapeHtml(p.name)}</option>`).join("");
+
+      panel.innerHTML = `<div class="credit-item" style="border:1.5px solid #2563eb;background:#f8fafc">
+        <div class="credit-item-top" style="margin-bottom:8px">
+          <div>
+            <h3>✏️ Bill ပြင်ဆင်ရန် — ${escapeHtml(b.billNo)}</h3>
+            <small style="color:#4b5563">သိမ်းလိုက်ရင် Stock ကို အလိုအလျောက် ပြန်ညှိပေးပါမည်။</small>
+          </div>
+          <strong id="editBillGrandPreview" style="font-size:16px">${ks(t.grand)}</strong>
+        </div>
+
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-bottom:10px">
+          <label style="font-size:12px">Customer
+            <input type="text" id="editBillCustomer" value="${escapeHtml(b.customer || "")}" style="width:100%;padding:5px 7px">
+          </label>
+          <label style="font-size:12px">Date
+            <input type="date" id="editBillDate" value="${escapeHtml(b.date || todayLocal())}" style="width:100%;padding:5px 7px">
+          </label>
+          <label style="font-size:12px">Payment
+            <select id="editBillPayment" style="width:100%;padding:5px 7px">
+              <option value="paid" ${b.payment !== "credit" ? "selected" : ""}>PAID (ငွေချေပြီး)</option>
+              <option value="credit" ${b.payment === "credit" ? "selected" : ""}>CREDIT (အကြွေး)</option>
+            </select>
+          </label>
+          <label style="font-size:12px">Delivery (Ks)
+            <input type="number" min="0" step="100" id="editBillDeli" value="${b.deli || 0}" style="width:100%;padding:5px 7px">
+          </label>
+          <label style="font-size:12px">Discount (Ks)
+            <input type="number" min="0" step="100" id="editBillDisc" value="${b.disc || 0}" style="width:100%;padding:5px 7px">
+          </label>
+          <label style="font-size:12px">Note
+            <input type="text" id="editBillNote" value="${escapeHtml(b.note || "")}" style="width:100%;padding:5px 7px">
+          </label>
+        </div>
+
+        <div style="margin-bottom:10px">${itemsHtml || '<div class="empty">Item မရှိပါ။</div>'}</div>
+
+        <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:10px;padding-top:8px;border-top:1px dashed #cbd5e1">
+          <select id="editAddPerfume" style="flex:1;min-width:150px;padding:5px 7px">${pickerOpts}</select>
+          <select id="editAddSize" style="width:110px;padding:5px 7px">
+            <option value="2">2ml</option>
+            <option value="5" selected>5ml</option>
+            <option value="10">10ml</option>
+            <option value="30">30ml</option>
+            <option value="full">Full Size</option>
+          </select>
+          <input type="number" id="editAddQty" min="1" value="1" style="width:62px;padding:5px 7px" placeholder="Qty">
+          <input type="number" id="editAddAmt" min="0" step="50" style="width:96px;padding:5px 7px" placeholder="Amt">
+          <button type="button" id="editAddItemBtn" class="secondary" style="padding:5px 10px">+ ထည့်</button>
+        </div>
+
+        <div class="credit-actions">
+          <button type="button" id="saveEditedBillBtn" class="primary-btn">💾 Save Changes</button>
+          <button type="button" id="cancelEditBillBtn" class="secondary">မပြင်တော့ပါ</button>
+        </div>
+      </div>`;
+
+      panel.querySelectorAll("[data-eb-qty]").forEach(inp => {
+        inp.addEventListener("input", () => {
+          const i = Number(inp.dataset.ebQty);
+          draftItems[i].qty = Math.max(1, Math.round(Number(inp.value) || 1));
+          paintEditor();
+        });
+      });
+
+      panel.querySelectorAll("[data-eb-amt]").forEach(inp => {
+        inp.addEventListener("input", () => {
+          const i = Number(inp.dataset.ebAmt);
+          const amt = Math.max(0, Number(inp.value) || 0);
+          const q = Math.max(1, Number(draftItems[i].qty) || 1);
+          draftItems[i].unitPrice = amt / q;
+          const curT = calcDraftTotals(panel.querySelector("#editBillDeli")?.value, panel.querySelector("#editBillDisc")?.value);
+          const prevEl = panel.querySelector("#editBillGrandPreview");
+          if (prevEl) prevEl.textContent = ks(curT.grand);
+        });
+      });
+
+      panel.querySelectorAll("[data-eb-del]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          draftItems.splice(Number(btn.dataset.ebDel), 1);
+          paintEditor();
+        });
+      });
+
+      ["#editBillDeli", "#editBillDisc"].forEach(sel => {
+        panel.querySelector(sel)?.addEventListener("input", () => {
+          const curT = calcDraftTotals(panel.querySelector("#editBillDeli")?.value, panel.querySelector("#editBillDisc")?.value);
+          const prevEl = panel.querySelector("#editBillGrandPreview");
+          if (prevEl) prevEl.textContent = ks(curT.grand);
+        });
+      });
+
+      panel.querySelector("#editAddItemBtn")?.addEventListener("click", () => {
+        const pIdx = Number(panel.querySelector("#editAddPerfume")?.value ?? -1);
+        const p = catalog[pIdx];
+        if (!p) return;
+        const sz = panel.querySelector("#editAddSize")?.value || "5";
+        const isFull = sz === "full";
+        const mlEach = isFull ? Number(p.bottleMl || 100) : Number(sz);
+        const qty = Math.max(1, Math.round(Number(panel.querySelector("#editAddQty")?.value) || 1));
+        const amt = Math.max(0, Number(panel.querySelector("#editAddAmt")?.value) || 0);
+        const unitPrice = amt > 0 ? amt / qty : 0;
+        const sizeLabel = isFull ? `Full Size (${mlEach}ml)` : `${mlEach}ml`;
+        draftItems.push({ name: p.name, isFull, mlEach, qty, unitPrice, sizeLabel });
+        paintEditor();
+      });
+
+      panel.querySelector("#cancelEditBillBtn")?.addEventListener("click", () => {
+        editingBillId = null;
+        panel.classList.add("hidden");
+        panel.innerHTML = "";
+      });
+
+      panel.querySelector("#saveEditedBillBtn")?.addEventListener("click", () => {
+        if (!draftItems.length) {
+          alert("Bill ထဲ Item အနည်းဆုံး ၁ ခု ရှိရပါမည်။");
+          return;
+        }
+        const bills = getBills();
+        const targetIdx = bills.findIndex(x => x.id === b.id);
+        if (targetIdx === -1) return;
+
+        const oldBill = bills[targetIdx];
+        const nextDeli = Math.max(0, Number(panel.querySelector("#editBillDeli")?.value) || 0);
+        const nextDisc = Math.max(0, Number(panel.querySelector("#editBillDisc")?.value) || 0);
+        const nextTotals = calcDraftTotals(nextDeli, nextDisc);
+
+        // 1) Restore old stock, 2) Deduct new stock
+        applyBillStockDelta(oldBill.items, +1);
+        applyBillStockDelta(draftItems, -1);
+
+        const updatedBill = {
+          ...oldBill,
+          customer: (panel.querySelector("#editBillCustomer")?.value || "").trim() || "Walk-in",
+          date: panel.querySelector("#editBillDate")?.value || oldBill.date || todayLocal(),
+          payment: panel.querySelector("#editBillPayment")?.value || oldBill.payment || "paid",
+          note: (panel.querySelector("#editBillNote")?.value || "").trim(),
+          items: draftItems.map(x => ({ ...x })),
+          ...nextTotals,
+          updatedAt: new Date().toISOString()
+        };
+
+        bills[targetIdx] = updatedBill;
+        saveBills(bills);
+        syncCreditForBill(updatedBill);
+
+        if (lastIssuedBill && lastIssuedBill.id === updatedBill.id) {
+          lastIssuedBill = updatedBill;
+          if ($("billReceiptPreview")) $("billReceiptPreview").textContent = buildReceiptText(updatedBill);
+        }
+
+        editingBillId = null;
+        panel.classList.add("hidden");
+        panel.innerHTML = "";
+
+        renderBillHistory();
+        renderStockList();
+        renderBillPerfumePicker();
+        if (typeof renderCredits === "function") renderCredits();
+      });
+    }
+
+    panel.classList.remove("hidden");
+    paintEditor();
+  }
+
   function renderBillHistory() {
     const bills = getBills();
     const activeBills = bills.filter(b => b.status !== "cancelled");
@@ -6520,6 +6801,8 @@ async function stopScanner() {
         </div>
         <div class="credit-actions">
           <button type="button" data-reprint-bill="${b.id}">🖼️ Receipt PNG</button>
+          <button type="button" data-print-history-bill="${b.id}">🖨️ Print Slip</button>
+          ${!cancelled ? `<button type="button" data-edit-bill="${b.id}">✏️ ပြန်ပြင်</button>` : ""}
           ${!cancelled ? `<button type="button" style="color:#b91c1c" data-cancel-bill="${b.id}">Cancel & Stock ပြန်ထည့်</button>` : ""}
         </div>
       </div>`;
@@ -6532,22 +6815,39 @@ async function stopScanner() {
       });
     });
 
+    root.querySelectorAll("[data-print-history-bill]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const b = getBills().find(x => x.id === btn.dataset.printHistoryBill);
+        if (!b) return;
+        const win = window.open("", "_blank", "width=460,height=680");
+        if (!win) { alert("Pop-up Allow လုပ်ပေးပါ။"); return; }
+        win.document.write(buildReceiptSlipHtml(b));
+        win.document.close();
+      });
+    });
+
+    root.querySelectorAll("[data-edit-bill]").forEach(btn => {
+      btn.addEventListener("click", () => openBillEditor(btn.dataset.editBill));
+    });
+
     root.querySelectorAll("[data-cancel-bill]").forEach(btn => {
       btn.addEventListener("click", () => {
         const bills = getBills();
         const b = bills.find(x => x.id === btn.dataset.cancelBill);
         if (!b || b.status === "cancelled") return;
         if (!confirm(`${b.billNo} ကို Cancel လုပ်ပြီး ရောင်းထားတဲ့ ml တွေကို Stock ထဲ ပြန်ပေါင်းထည့်မလား?`)) return;
-        (b.items || []).forEach(it => {
-          const st = getItemStock(it.name, it.mlEach);
-          if (it.isFull) setItemStock(it.name, { sealedBottles: st.sealedBottles + it.qty });
-          else setItemStock(it.name, { openMl: Number((st.openMl + it.mlEach * it.qty).toFixed(2)) });
-        });
+        applyBillStockDelta(b.items, +1);
         b.status = "cancelled";
         saveBills(bills);
+        syncCreditForBill(b);
+        if (editingBillId === b.id) {
+          editingBillId = null;
+          $("billEditPanel")?.classList.add("hidden");
+        }
         renderBillHistory();
         renderStockList();
         renderBillPerfumePicker();
+        if (typeof renderCredits === "function") renderCredits();
       });
     });
   }
