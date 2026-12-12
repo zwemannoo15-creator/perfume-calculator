@@ -439,18 +439,48 @@ footer{margin-top:24px;text-align:center;font-size:12px;color:var(--muted)}
         </select>
       </label>
       <label>
-        <span>Direct Margin (%) - Default</span>
-        <div style="display:flex;gap:6px;align-items:center">
-          <input id="loDirectMargin" type="number" min="0" max="100" step="0.5" value="45" style="flex:1" />
-          <select id="loDirectMarginPreset" style="width:105px;padding:11px 6px">
-            <option value="15">15%</option>
-            <option value="20">20%</option>
-            <option value="25">25%</option>
-            <option value="30">30%</option>
-            <option value="45" selected>45%</option>
-          </select>
-        </div>
-        <small style="color:var(--muted);font-size:11px">ရွေးထားသော Margin ကို ဒီ device မှာ Default အဖြစ် မှတ်ထားပေးမည်</small>
+        <span>Direct Margin (%) - LIVE Default</span>
+
+<div style="display:flex;gap:6px;align-items:center">
+
+  <input id="loDirectMargin"
+    type="number"
+    min="0"
+    max="100"
+    step="0.5"
+    value="45"
+    style="flex:1" />
+
+  <select id="loDirectMarginPreset"
+    style="width:105px;padding:11px 6px">
+
+    <option value="10">10%</option>
+    <option value="15">15%</option>
+    <option value="20">20%</option>
+    <option value="25">25%</option>
+    <option value="30">30%</option>
+    <option value="35">35%</option>
+    <option value="40">40%</option>
+    <option value="45" selected>45%</option>
+    <option value="50">50%</option>
+    <option value="custom">Custom</option>
+
+  </select>
+
+</div>
+
+<button type="button"
+  onclick="saveSharedLeftoverMargin()"
+  style="background:#15803d;color:white;
+  padding:10px;border-radius:10px;margin-top:5px">
+
+  🌐 Save Default (All Devices)
+
+</button>
+
+<small style="color:#15803d;font-size:11px">
+  Device အားလုံးအတွက် LIVE Default Margin
+</small>
       </label>
       <label>
         <span>Consignment Target Margin (%)</span>
@@ -1509,36 +1539,119 @@ function getPerfumeCatalog() {
 // ---------------- Leftover Bottle Module (ပုလင်းလက်ကျန်ဖြတ်) ----------------
 const LEFTOVER_DIRECT_MARGIN_KEY = "perfumeLoDirectMarginDefaultV2";
 
-function leftoverDirectMarginDefault() {
-  let v = 45;
-  try {
-    const saved = Number(localStorage.getItem(LEFTOVER_DIRECT_MARGIN_KEY));
-    if (Number.isFinite(saved) && saved >= 0) v = saved;
-  } catch {}
-  return v;
-}
+let sharedLeftoverMargin = 45;
+let marginSyncBusy = false;
 
-function rememberLeftoverDirectMargin(val) {
-  const v = Number(val);
-  if (Number.isFinite(v) && v >= 0) {
-    try { localStorage.setItem(LEFTOVER_DIRECT_MARGIN_KEY, String(v)); } catch {}
-  }
+function leftoverDirectMarginDefault() {
+  return sharedLeftoverMargin;
 }
 
 function restoreLeftoverDefaultMargin() {
-  const def = leftoverDirectMarginDefault();
-  if ($("loDirectMargin")) $("loDirectMargin").value = String(def);
-  syncLeftoverPreset(def);
+  $("loDirectMargin").value = sharedLeftoverMargin;
+  syncLeftoverPreset(sharedLeftoverMargin);
 }
 
 function syncLeftoverPreset(val) {
-  const presetSel = $("loDirectMarginPreset");
-  if (!presetSel) return;
+  const preset = $("loDirectMarginPreset");
+  if (!preset) return;
+
   const s = String(val);
-  if (["10", "15", "20", "25", "30", "45"].includes(s)) presetSel.value = s;
-  else presetSel.value = "custom";
+
+  if (["10","15","20","25","30","45"].includes(s)) {
+    preset.value = s;
+  } else {
+    preset.value = "custom";
+  }
 }
 
+function rememberLeftoverDirectMargin(val) {
+  syncLeftoverPreset(val);
+}
+
+function loadSharedLeftoverMargin() {
+  if (marginSyncBusy || !navigator.onLine) return;
+
+  marginSyncBusy = true;
+
+  const cb = "loMarginCallback_" + Date.now();
+  const script = document.createElement("script");
+
+  function cleanup() {
+    clearTimeout(timer);
+    script.remove();
+    delete window[cb];
+    marginSyncBusy = false;
+  }
+
+  const timer = setTimeout(cleanup, 15000);
+
+  window[cb] = function(data) {
+    try {
+      if (data.status !== "ok") return;
+
+      const v = Number(data.directMargin);
+
+      if (Number.isFinite(v) && v >= 0 && v <= 100) {
+        if (v !== sharedLeftoverMargin) {
+          sharedLeftoverMargin = v;
+          restoreLeftoverDefaultMargin();
+          calculateLeftover();
+        }
+      }
+    } finally {
+      cleanup();
+    }
+  };
+
+  script.src = APPS_SCRIPT_URL +
+    "?callback=" + cb +
+    "&_=" + Date.now();
+
+  script.onerror = cleanup;
+  document.head.appendChild(script);
+}
+
+async function saveSharedLeftoverMargin() {
+  const password = $("adminPassword").value;
+  const input = $("loDirectMargin");
+  const margin = Number(input.value);
+
+  if (!password) {
+    alert("Admin မှာ Password အရင်ထည့်ပါ။");
+    return;
+  }
+
+  if (!input.value || !Number.isFinite(margin)
+      || margin < 0 || margin > 100) {
+    alert("Margin 0 မှ 100 အတွင်း ထည့်ပါ။");
+    return;
+  }
+
+  try {
+    await postAppsScript({
+      action: "setLeftoverMargin",
+      password: password,
+      directMargin: margin
+    });
+
+    setTimeout(loadSharedLeftoverMargin, 2000);
+
+    alert("Save request ပို့ပြီးပါပြီ။ LIVE Sync စစ်နေပါတယ်။");
+
+  } catch (err) {
+    alert("Save မလုပ်နိုင်ပါ။ Internet စစ်ပါ။");
+  }
+}
+
+window.addEventListener("load", () => {
+  restoreLeftoverDefaultMargin();
+  calculateLeftover();
+  loadSharedLeftoverMargin();
+});
+
+setInterval(() => {
+  if (!document.hidden) loadSharedLeftoverMargin();
+}, 10000);
 function updateLeftoverLiveBadge() {
   const badge = $("leftoverLiveBadge");
   if (!badge) return;
@@ -1575,12 +1688,7 @@ function applyPerfumeToLeftover(p) {
   if ($("loName")) $("loName").value = p.name || "";
   if ($("loFullPrice")) $("loFullPrice").value = Number(p.fullPrice || 0);
   if ($("loBottleMl")) $("loBottleMl").value = Number(p.bottleMl || 100);
-  let targetDirect = leftoverDirectMarginDefault();
-  if (p.directMarkup !== undefined && Number(p.directMarkup) > 0) {
-    targetDirect = Number(p.directMarkup);
-  } else if (String(p.category || "").toUpperCase() === "UAE") {
-    targetDirect = 30;
-  }
+  const targetDirect = leftoverDirectMarginDefault();
   if ($("loDirectMargin")) $("loDirectMargin").value = String(targetDirect);
   syncLeftoverPreset(targetDirect);
   if (p.targetMargin !== undefined && $("loConsignMargin")) $("loConsignMargin").value = p.targetMargin;
