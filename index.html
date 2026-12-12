@@ -5741,7 +5741,63 @@ async function stopScanner() {
   $("posTabStockBtn")?.addEventListener("click", () => switchPosSubTab("stock"));
   $("posTabHistoryBtn")?.addEventListener("click", () => switchPosSubTab("history"));
 
-  // 4. Calculate unit price from existing calculator rules
+  // 4. Calculate unit price matching main calculator rules (without automatic Deli)
+  function getBillConsignTargetPct(p) {
+    const cat = String(p?.category || "").trim().toUpperCase();
+    const cost = Number(p?.fullPrice || 0);
+    let r = {
+      uaeLimit: 150000, uaeLowTarget: 30, uaeHighTarget: 25,
+      designerLimit: 200000, designerLowTarget: 30, designerHighTarget: 25,
+      nicheTarget: 25
+    };
+    try {
+      const saved = JSON.parse(localStorage.getItem("perfumeConsignTargetNetMarginRulesV1") || "{}") || {};
+      r = { ...r, ...saved };
+    } catch {}
+    if (cat === "UAE") return cost <= Number(r.uaeLimit) ? Number(r.uaeLowTarget) : Number(r.uaeHighTarget);
+    if (cat === "DESIGNER") return cost <= Number(r.designerLimit) ? Number(r.designerLowTarget) : Number(r.designerHighTarget);
+    if (cat === "NICHE") return Number(r.nicheTarget);
+    return Number(p?.targetMargin ?? 30);
+  }
+
+  function getBillDirectAndFullPct(p) {
+    const cat = String(p?.category || "").trim().toUpperCase();
+    const cost = Number(p?.fullPrice || 0);
+    const key = String(p?.name || "").trim().toLowerCase();
+    let rules = {
+      uaeLimit: 150000, uaeLowDirect: 30, uaeHighDirect: 25, uaeLowFull: 25, uaeHighFull: 25,
+      designerLimit: 200000, designerLowDirect: 30, designerHighDirect: 25, designerLowFull: 20, designerHighFull: 20,
+      nicheDirect: 25, nicheFull: 20
+    };
+    let manualMap = {};
+    try {
+      const saved = JSON.parse(localStorage.getItem("perfumeCategoryMarginRulesV1") || "{}") || {};
+      rules = { ...rules, ...saved };
+    } catch {}
+    try {
+      manualMap = JSON.parse(localStorage.getItem("perfumeCategoryManualMarginsV1") || "{}") || {};
+    } catch {}
+    const manual = manualMap[key] || {};
+
+    let defDirect = Number(p?.directMarkup ?? 15);
+    let defFull = Number(p?.fullSizeMarkup ?? 15);
+    if (cat === "UAE") {
+      defDirect = cost <= Number(rules.uaeLimit) ? Number(rules.uaeLowDirect) : Number(rules.uaeHighDirect);
+      defFull = cost <= Number(rules.uaeLimit) ? Number(rules.uaeLowFull) : Number(rules.uaeHighFull);
+    } else if (cat === "DESIGNER") {
+      defDirect = cost <= Number(rules.designerLimit) ? Number(rules.designerLowDirect) : Number(rules.designerHighDirect);
+      defFull = cost <= Number(rules.designerLimit) ? Number(rules.designerLowFull) : Number(rules.designerHighFull);
+    } else if (cat === "NICHE") {
+      defDirect = Number(rules.nicheDirect);
+      defFull = Number(rules.nicheFull);
+    }
+
+    return {
+      directPct: manual.direct && Number.isFinite(Number(p?.directMarkup)) ? Number(p.directMarkup) : defDirect,
+      fullPct: manual.full && Number.isFinite(Number(p?.fullSizeMarkup)) ? Number(p.fullSizeMarkup) : defFull
+    };
+  }
+
   function computePerfumePriceForBill(p, channel, sizeChoice, customMl) {
     if (!p) return 0;
     const cost = Number(p.fullPrice || 0);
@@ -5764,24 +5820,27 @@ async function stopScanner() {
         const exact = (1 - feeRate) > 0 ? (cost * (1 + profitPct / 100)) / (1 - feeRate) : 0;
         return roundUp(exact, roundTo);
       } else {
-        const margin = Number(p.fullSizeMarkup ?? 15);
-        return Math.round(cost * (1 + margin / 100));
+        // Direct Full Size (No Deli added automatically)
+        const { fullPct } = getBillDirectAndFullPct(p);
+        return roundUp(cost * (1 + fullPct / 100), roundTo);
       }
     }
 
     const ml = sizeChoice === "custom" ? Math.max(0.5, Number(customMl) || 0) : Number(sizeChoice);
-    const pack = getBottleCost(ml) ?? Number(p.packCost ?? 3600);
+    const defaultPack = getBottleCost(ml);
+    const pack = defaultPack !== null ? defaultPack : Number(p.packCost ?? 3600);
     const liquidCost = usableMl > 0 ? (cost / usableMl) * ml : 0;
     const totalCost = liquidCost + pack;
 
     if (channel === "consignment") {
       const feeRate = clamp(Number(p.consignment ?? 15), 0, 99) / 100;
-      const targetMargin = clamp(Number(p.targetMargin ?? 30), 0, 99) / 100;
+      const targetPct = getBillConsignTargetPct(p);
+      const targetMargin = clamp(targetPct, 0, 99) / 100;
       const denom = (1 - feeRate) * (1 - targetMargin);
       return denom > 0 ? roundUp(totalCost / denom, roundTo) : 0;
     } else {
-      const directMargin = Number(p.directMarkup ?? 15);
-      return roundUp(totalCost * (1 + directMargin / 100), roundTo);
+      const { directPct } = getBillDirectAndFullPct(p);
+      return roundUp(totalCost * (1 + directPct / 100), roundTo);
     }
   }
 
