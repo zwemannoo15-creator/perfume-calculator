@@ -640,11 +640,11 @@ small[id^="bundleCost"],
         <select id="bundleMargin">
           <option value="0">0%</option>
           <option value="5">5%</option>
-          <option value="10" selected>10%</option>
+          <option value="10">10%</option>
           <option value="15">15%</option>
           <option value="20">20%</option>
           <option value="25">25%</option>
-          <option value="30">30%</option>
+          <option value="30" selected>30%</option>
           <option value="custom">Custom %</option>
         </select>
       </label>
@@ -717,7 +717,7 @@ small[id^="bundleCost"],
         <div class="stat"><span>Bottles x 5</span><strong id="bundleBottlesTotal">—</strong></div>
         <div class="stat"><span>Base Bundle Cost</span><strong id="bundleBaseCost">—</strong></div>
         <div class="stat highlight"><span>Margin Profit</span><strong id="bundleProfit">—</strong></div>
-        <div class="stat"><span>Margin</span><strong id="bundleMarginShow">10%</strong></div>
+        <div class="stat"><span>Margin</span><strong id="bundleMarginShow">30%</strong></div>
         <div class="stat"><span>Before Round</span><strong id="bundleBeforeRound">—</strong></div>
         <div class="stat highlight"><span>Rounded Price</span><strong id="bundleRoundedPrice">—</strong></div>
         <div class="stat"><span>Round Up To</span><strong id="bundleRoundShow">1,000 Ks</strong></div>
@@ -1922,7 +1922,7 @@ function bundleSelectedMl() {
 }
 
 function bundleMarginPct() {
-  const choice = String($("bundleMargin")?.value || "10");
+  const choice = String($("bundleMargin")?.value || "30");
   if (choice === "custom") {
     const v = Number($("bundleCustomMargin")?.value || 0);
     return Number.isFinite(v) && v >= 0 ? v : 0;
@@ -2139,7 +2139,7 @@ function resetBundle() {
   $("bundleSize").value = "2";
   $("bundleCustomSize").value = "";
   $("bundleCustomSizeWrap").classList.add("hidden");
-  $("bundleMargin").value = "10";
+  $("bundleMargin").value = "30";
   $("bundleCustomMargin").value = "";
   $("bundleCustomMarginWrap").classList.add("hidden");
   $("bundleRoundTo").value = "1000";
