@@ -182,6 +182,76 @@ footer{margin-top:24px;text-align:center;font-size:12px;color:var(--muted)}
   .saved-picker-row,.admin-picker-row,.admin-password-row{grid-template-columns:1fr}
 }
 </style>
+<style>
+label:has(#fullPrice),
+label:has(#loFullPrice),
+label:has(#packCost),
+label:has(#bundleBottleCost),
+label:has(#loBottleValue),
+
+.stat:has(#perfumeCost),
+.stat:has(#totalCost),
+.stat:has(#netProfit),
+.stat:has(#actualMargin),
+.stat:has(#fullSizeCost),
+.stat:has(#fullSizeProfit),
+.stat:has(#loLiquidCost),
+.stat:has(#loBottleValStat),
+.stat:has(#loBaseCost),
+.stat:has(#loProfit),
+.stat:has(#loRecoveryPct),
+.stat:has(#bundleLiquidTotal),
+.stat:has(#bundleBottlesTotal),
+.stat:has(#bundleBaseCost),
+.stat:has(#bundleProfit),
+.stat:has(#consignFullCost),
+.stat:has(#consignFullProfitAmt),
+.stat:has(#consignFullProfitPctShow),
+
+#bottleDefaultSettingBox,
+#toggleBottleSettingBtn,
+#bundleItemBreakdown,
+#consignFullHint,
+small[id^="bundleCost"],
+.formula {
+  display: none !important;
+}
+</style>
+<style>
+label:has(#fullPrice),
+label:has(#loFullPrice),
+label:has(#packCost),
+label:has(#bundleBottleCost),
+label:has(#loBottleValue),
+
+.stat:has(#perfumeCost),
+.stat:has(#totalCost),
+.stat:has(#netProfit),
+.stat:has(#actualMargin),
+.stat:has(#fullSizeCost),
+.stat:has(#fullSizeProfit),
+.stat:has(#loLiquidCost),
+.stat:has(#loBottleValStat),
+.stat:has(#loBaseCost),
+.stat:has(#loProfit),
+.stat:has(#loRecoveryPct),
+.stat:has(#bundleLiquidTotal),
+.stat:has(#bundleBottlesTotal),
+.stat:has(#bundleBaseCost),
+.stat:has(#bundleProfit),
+.stat:has(#consignFullCost),
+.stat:has(#consignFullProfitAmt),
+.stat:has(#consignFullProfitPctShow),
+
+#bottleDefaultSettingBox,
+#toggleBottleSettingBtn,
+#bundleItemBreakdown,
+#consignFullHint,
+small[id^="bundleCost"],
+.formula {
+  display: none !important;
+}
+</style>
 </head>
 <body>
 <div id="appErrorBanner" class="hidden" role="alert"></div>
@@ -1284,7 +1354,7 @@ function renderMlTable() {
   const rows = STANDARD_ML.map(size => mode === "consignment" ? calcConsignment(size) : calcDirect(size));
   root.innerHTML = rows.map(r => {
     if (!r.hasBottleCost) return `<div class="ml-price-card"><span>${r.sizeMl}ml</span><strong>—</strong><small>Bottle + Pack ဈေးမသိသေး</small></div>`;
-    return `<div class="ml-price-card"><span>${r.sizeMl}ml</span><strong>${ks(r.recommended)}</strong><small>Bottle ${ks(r.packCost)} • Profit ${ks(r.netProfit)}</small></div>`;
+    return `<div class="ml-price-card"><span>${r.sizeMl}ml</span><strong>${ks(r.recommended)}</strong></div>`;
   }).join("");
 }
 
@@ -1677,7 +1747,7 @@ function renderLeftoverPicker() {
   const prev = sel.value;
   sel.innerHTML = '<option value="">— Perfume ရွေးပါ —</option>' + list.map(x => {
     const key = String(x.name || "").trim().toLowerCase();
-    return `<option value="${escapeHtml(key)}">${escapeHtml(x.name)} — ${Number(x.fullPrice || 0).toLocaleString()} Ks (${x.bottleMl || 100}ml)</option>`;
+    return `<option value="${escapeHtml(key)}">${escapeHtml(x.name)}  (${x.bottleMl || 100}ml)</option>`;
   }).join("");
   if (prev && Array.from(sel.options).some(o => o.value === prev)) sel.value = prev;
   else if (q && list.length) sel.value = String(list[0].name || "").trim().toLowerCase();
@@ -1958,7 +2028,7 @@ function renderBundlePickers() {
     sel.innerHTML = '<option value="">— Perfume ရွေးပါ —</option>' + list.map(x => {
       const name = String(x.name || "");
       const key = name.trim().toLowerCase();
-      return `<option value="${escapeHtml(key)}">${escapeHtml(name)} — ${Number(x.fullPrice || 0).toLocaleString()} Ks</option>`;
+      return `<option value="${escapeHtml(key)}">${escapeHtml(name)} </option>`;
     }).join("");
     if (previous && Array.from(sel.options).some(o => o.value === previous)) sel.value = previous;
     else if (q && list.length) sel.value = String(list[0].name || "").trim().toLowerCase();
@@ -2155,18 +2225,12 @@ if ($("bundleCopyBtn")) $("bundleCopyBtn").addEventListener("click", async () =>
   const r = calculateBundle();
   if (!r) return;
   const lines = [
-    "Bundle Set",
-    `${r.rows.length} perfumes × ${r.ml}ml`,
-    ...r.rows.map((x, i) => `${i + 1}. ${x.p.name} — Liquid ${ks(x.liquid)}`),
-    `Liquid Total: ${ks(r.liquidTotal)}`,
-    `Delivery: ${ks(r.delivery)}`,
-    `Bottle/Pack: ${ks(r.bottleCost)} × 5 = ${ks(r.bottlesTotal)}`,
-    `Base Cost: ${ks(r.baseCost)}`,
-    `Margin: ${r.margin}% = ${ks(r.profit)}`,
-    `Before Round: ${ks(r.selling)}`,
-    `Round Up To: ${ks(r.roundStep)}`,
-    `Bundle Rounded Price: ${ks(r.roundedSelling)}`
-  ];
+  "Bundle Set",
+  `${r.rows.length} perfumes × ${r.ml}ml`,
+  ...r.rows.map((x, i) => `${i + 1}. ${x.p.name}`),
+  `Delivery: ${ks(r.delivery)}`,
+  `Selling Price: ${ks(r.roundedSelling)}`
+];
   const text = lines.join("\n");
   try {
     await navigator.clipboard.writeText(text);
@@ -2261,7 +2325,7 @@ function renderSaved() {
     return `<div class="saved-item">
       <div class="meta">
         <strong>${escapeHtml(x.name)}</strong>
-        <small>${category}${Number(x.fullPrice || 0).toLocaleString()} Ks • ${x.bottleMl || 100}ml</small>
+        <small>${category}${x.bottleMl || 100}ml</small>
       </div>
       <button class="secondary" style="padding:6px 10px;font-size:12px" onclick="loadItem(${globalIndex})">Load</button>
     </div>`;
@@ -2310,7 +2374,7 @@ function renderSavedPicker() {
   sel.disabled = false;
   $("loadSelectedBtn").disabled = false;
   sel.innerHTML = '<option value="">— Perfume ရွေးပါ —</option>' + choices.map(({ x, i }) => {
-    return `<option value="${i}" data-name="${escapeHtml(x.name)}">${escapeHtml(x.name)} — ${Number(x.fullPrice || 0).toLocaleString()} Ks</option>`;
+    return `<option value="${i}" data-name="${escapeHtml(x.name)}">${escapeHtml(x.name)} </option>`;
   }).join("");
   if (query && choices.length) {
     sel.value = String(choices[0].i);
@@ -3220,7 +3284,7 @@ $("copyBtn").addEventListener("click", async () => {
   const r = calculate();
   let text = `Perfume Calculator\n${$("name").value.trim() || "Perfume"}\n`;
   if (mode === "fullsize") {
-    text += `Mode: Full Size\nCost: ${ks(r.fullPrice)}\nMarkup: ${r.markupPct}%\nDeli: ${ks(r.deliveryCharge)}\nSelling Price: ${ks(r.recommended)}`;
+    text += `Mode: Full Size\nDeli: ${ks(r.deliveryCharge)}\nSelling Price: ${ks(r.recommended)}`;
   } else {
     const rows = STANDARD_ML.map(size => mode === "consignment" ? calcConsignment(size) : calcDirect(size)).filter(x => x.hasBottleCost);
     text += `Mode: ${mode}\n` + rows.map(x => `${x.sizeMl}ml: ${ks(x.recommended)}`).join("\n");
@@ -5480,7 +5544,7 @@ async function stopScanner() {
           .map(x => {
             const name = String(x.name || "");
             const key = name.trim().toLowerCase();
-            return `<option value="${escapeHtml(key)}">${escapeHtml(name)} — ${Number(x.fullPrice || 0).toLocaleString()} Ks</option>`;
+            return `<option value="${escapeHtml(key)}">${escapeHtml(name)} </option>`;
           })
           .join("");
 
