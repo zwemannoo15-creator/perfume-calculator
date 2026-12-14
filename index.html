@@ -217,41 +217,7 @@ small[id^="bundleCost"],
   display: none !important;
 }
 </style>
-<style>
-label:has(#fullPrice),
-label:has(#loFullPrice),
-label:has(#packCost),
-label:has(#bundleBottleCost),
-label:has(#loBottleValue),
 
-.stat:has(#perfumeCost),
-.stat:has(#totalCost),
-.stat:has(#netProfit),
-.stat:has(#actualMargin),
-.stat:has(#fullSizeCost),
-.stat:has(#fullSizeProfit),
-.stat:has(#loLiquidCost),
-.stat:has(#loBottleValStat),
-.stat:has(#loBaseCost),
-.stat:has(#loProfit),
-.stat:has(#loRecoveryPct),
-.stat:has(#bundleLiquidTotal),
-.stat:has(#bundleBottlesTotal),
-.stat:has(#bundleBaseCost),
-.stat:has(#bundleProfit),
-.stat:has(#consignFullCost),
-.stat:has(#consignFullProfitAmt),
-.stat:has(#consignFullProfitPctShow),
-
-#bottleDefaultSettingBox,
-#toggleBottleSettingBtn,
-#bundleItemBreakdown,
-#consignFullHint,
-small[id^="bundleCost"],
-.formula {
-  display: none !important;
-}
-</style>
 </head>
 <body>
 <div id="appErrorBanner" class="hidden" role="alert"></div>
@@ -1811,7 +1777,7 @@ function calculateLeftover() {
   if (saleMode === "direct") {
     heroLabel.textContent = includeDeli ? "Direct Selling Price (Deli အပါ)" : "Direct Selling Price (Deli မပါ)";
     heroPrice.textContent = ks(cur.directRecommended);
-    heroHint.textContent = `${remainingMl}ml Liquid + ပုလင်းခွံ ${ks(bottleValue)}${includeDeli ? ` + Deli ${ks(deliAmount)}` : ""} • Margin ${directMargin}%`;
+    heroHint.textContent = `${remainingMl}ml Liquid + ပုလင်းခွံ ${includeDeli ? ` + Deli ${ks(deliAmount)}` : ""} • Margin ${directMargin}%`;
   } else {
     heroLabel.textContent = "Consignment Selling Price (ဆိုင်တင်ရောင်း)";
     heroPrice.textContent = ks(cur.consignRecommended);
@@ -1928,7 +1894,7 @@ if ($("loCopyBtn")) $("loCopyBtn").addEventListener("click", async () => {
     `${r.name}`,
     `ပုလင်းလက်ကျန်ဖြတ် (Partial Bottle)`,
     `• လက်ကျန်ပမာဏ: ${r.remainingMl}ml (Original ${r.bottleMl}ml Bottle)`,
-    r.bottleValue > 0 ? `• မူရင်းပုလင်းခွံ/ဘူး: ပါဝင် (${ks(r.bottleValue)})` : `• မူရင်းပုလင်းပါဝင် (Liquid သီးသန့်တွက်)`,
+    r.bottleValue > 0 ? `• မူရင်းပုလင်းခွံ/ဘူး: ပါဝင် ` : `• မူရင်းပုလင်းပါဝင် (Liquid သီးသန့်တွက်)`,
     `• Direct ရောင်းဈေး: ${ks(r.cur.directRecommended)}${r.deliAmount > 0 ? ' (Delivery အပါ)' : ' (Deli မပါ)'}`,
     `• Consignment တင်ဈေး: ${ks(r.cur.consignRecommended)}`,
     `• အခြေအနေ: အနံ့စစ် Authentic Original Juice`
@@ -7102,7 +7068,7 @@ async function stopScanner() {
     if (hint) {
       hint.textContent = targetManual
         ? `Manual Target Margin သုံးနေပါသည် (Auto Default: ${def}%)`
-        : `${cat.toUpperCase()} (${ks(cost)}) → Auto Target Net Margin: ${def}%`;
+        : `${cat.toUpperCase()}  → Auto Target Net Margin: ${def}%`;
     }
   }
 
