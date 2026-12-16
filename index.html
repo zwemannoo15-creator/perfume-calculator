@@ -183,41 +183,14 @@ footer{margin-top:24px;text-align:center;font-size:12px;color:var(--muted)}
 }
 </style>
 <style>
-label:has(#fullPrice),
-label:has(#loFullPrice),
-label:has(#packCost),
-label:has(#bundleBottleCost),
-label:has(#loBottleValue),
-
-.stat:has(#perfumeCost),
-.stat:has(#totalCost),
-.stat:has(#netProfit),
-.stat:has(#actualMargin),
-.stat:has(#fullSizeCost),
-.stat:has(#fullSizeProfit),
-.stat:has(#loLiquidCost),
-.stat:has(#loBottleValStat),
-.stat:has(#loBaseCost),
-.stat:has(#loProfit),
-.stat:has(#loRecoveryPct),
-.stat:has(#bundleLiquidTotal),
-.stat:has(#bundleBottlesTotal),
-.stat:has(#bundleBaseCost),
-.stat:has(#bundleProfit),
-.stat:has(#consignFullCost),
-.stat:has(#consignFullProfitAmt),
-.stat:has(#consignFullProfitPctShow),
-
-#bottleDefaultSettingBox,
-#toggleBottleSettingBtn,
-#bundleItemBreakdown,
-#consignFullHint,
-small[id^="bundleCost"],
-.formula {
-  display: none !important;
-}
+label:has(#fullPrice, #loFullPrice, #packCost, #bundleBottleCost, #loBottleValue),
+.stat:has(#perfumeCost, #totalCost, #netProfit, #actualMargin, #fullSizeCost, #fullSizeProfit,
+#loLiquidCost, #loBottleValStat, #loBaseCost, #loProfit, #loRecoveryPct,
+#bundleLiquidTotal, #bundleBottlesTotal, #bundleBaseCost, #bundleProfit,
+#consignFullCost, #consignFullProfitAmt, #consignFullProfitPctShow),
+#bottleDefaultSettingBox, #toggleBottleSettingBtn, .formula, #bundleItemBreakdown,
+small[id^="bundleCost"], #consignFullHint { display:none !important; }
 </style>
-
 </head>
 <body>
 <div id="appErrorBanner" class="hidden" role="alert"></div>
@@ -640,11 +613,11 @@ small[id^="bundleCost"],
         <select id="bundleMargin">
           <option value="0">0%</option>
           <option value="5">5%</option>
-          <option value="10">10%</option>
+          <option value="10" selected>10%</option>
           <option value="15">15%</option>
           <option value="20">20%</option>
           <option value="25">25%</option>
-          <option value="30" selected>30%</option>
+          <option value="30">30%</option>
           <option value="custom">Custom %</option>
         </select>
       </label>
@@ -717,7 +690,7 @@ small[id^="bundleCost"],
         <div class="stat"><span>Bottles x 5</span><strong id="bundleBottlesTotal">—</strong></div>
         <div class="stat"><span>Base Bundle Cost</span><strong id="bundleBaseCost">—</strong></div>
         <div class="stat highlight"><span>Margin Profit</span><strong id="bundleProfit">—</strong></div>
-        <div class="stat"><span>Margin</span><strong id="bundleMarginShow">30%</strong></div>
+        <div class="stat"><span>Margin</span><strong id="bundleMarginShow">10%</strong></div>
         <div class="stat"><span>Before Round</span><strong id="bundleBeforeRound">—</strong></div>
         <div class="stat highlight"><span>Rounded Price</span><strong id="bundleRoundedPrice">—</strong></div>
         <div class="stat"><span>Round Up To</span><strong id="bundleRoundShow">1,000 Ks</strong></div>
@@ -1713,7 +1686,7 @@ function renderLeftoverPicker() {
   const prev = sel.value;
   sel.innerHTML = '<option value="">— Perfume ရွေးပါ —</option>' + list.map(x => {
     const key = String(x.name || "").trim().toLowerCase();
-    return `<option value="${escapeHtml(key)}">${escapeHtml(x.name)}  (${x.bottleMl || 100}ml)</option>`;
+    return `<option value="${escapeHtml(key)}">${escapeHtml(x.name)} (${x.bottleMl || 100}ml)</option>`;
   }).join("");
   if (prev && Array.from(sel.options).some(o => o.value === prev)) sel.value = prev;
   else if (q && list.length) sel.value = String(list[0].name || "").trim().toLowerCase();
@@ -1777,7 +1750,7 @@ function calculateLeftover() {
   if (saleMode === "direct") {
     heroLabel.textContent = includeDeli ? "Direct Selling Price (Deli အပါ)" : "Direct Selling Price (Deli မပါ)";
     heroPrice.textContent = ks(cur.directRecommended);
-    heroHint.textContent = `${remainingMl}ml Liquid + ပုလင်းခွံ ${includeDeli ? ` + Deli ${ks(deliAmount)}` : ""} • Margin ${directMargin}%`;
+    heroHint.textContent = `${remainingMl}ml Liquid + ပုလင်းခွံ${includeDeli ? ` + Deli ${ks(deliAmount)}` : ""} • Margin ${directMargin}%`;
   } else {
     heroLabel.textContent = "Consignment Selling Price (ဆိုင်တင်ရောင်း)";
     heroPrice.textContent = ks(cur.consignRecommended);
@@ -1894,7 +1867,7 @@ if ($("loCopyBtn")) $("loCopyBtn").addEventListener("click", async () => {
     `${r.name}`,
     `ပုလင်းလက်ကျန်ဖြတ် (Partial Bottle)`,
     `• လက်ကျန်ပမာဏ: ${r.remainingMl}ml (Original ${r.bottleMl}ml Bottle)`,
-    r.bottleValue > 0 ? `• မူရင်းပုလင်းခွံ/ဘူး: ပါဝင် ` : `• မူရင်းပုလင်းပါဝင် (Liquid သီးသန့်တွက်)`,
+    r.bottleValue > 0 ? `• မူရင်းပုလင်းခွံ/ဘူး: ပါဝင်` : `• မူရင်းပုလင်းပါဝင် (Liquid သီးသန့်တွက်)`,
     `• Direct ရောင်းဈေး: ${ks(r.cur.directRecommended)}${r.deliAmount > 0 ? ' (Delivery အပါ)' : ' (Deli မပါ)'}`,
     `• Consignment တင်ဈေး: ${ks(r.cur.consignRecommended)}`,
     `• အခြေအနေ: အနံ့စစ် Authentic Original Juice`
@@ -1922,7 +1895,7 @@ function bundleSelectedMl() {
 }
 
 function bundleMarginPct() {
-  const choice = String($("bundleMargin")?.value || "30");
+  const choice = String($("bundleMargin")?.value || "10");
   if (choice === "custom") {
     const v = Number($("bundleCustomMargin")?.value || 0);
     return Number.isFinite(v) && v >= 0 ? v : 0;
@@ -1994,7 +1967,7 @@ function renderBundlePickers() {
     sel.innerHTML = '<option value="">— Perfume ရွေးပါ —</option>' + list.map(x => {
       const name = String(x.name || "");
       const key = name.trim().toLowerCase();
-      return `<option value="${escapeHtml(key)}">${escapeHtml(name)} </option>`;
+      return `<option value="${escapeHtml(key)}">${escapeHtml(name)}</option>`;
     }).join("");
     if (previous && Array.from(sel.options).some(o => o.value === previous)) sel.value = previous;
     else if (q && list.length) sel.value = String(list[0].name || "").trim().toLowerCase();
@@ -2139,7 +2112,7 @@ function resetBundle() {
   $("bundleSize").value = "2";
   $("bundleCustomSize").value = "";
   $("bundleCustomSizeWrap").classList.add("hidden");
-  $("bundleMargin").value = "30";
+  $("bundleMargin").value = "10";
   $("bundleCustomMargin").value = "";
   $("bundleCustomMarginWrap").classList.add("hidden");
   $("bundleRoundTo").value = "1000";
@@ -2191,12 +2164,14 @@ if ($("bundleCopyBtn")) $("bundleCopyBtn").addEventListener("click", async () =>
   const r = calculateBundle();
   if (!r) return;
   const lines = [
-  "Bundle Set",
-  `${r.rows.length} perfumes × ${r.ml}ml`,
-  ...r.rows.map((x, i) => `${i + 1}. ${x.p.name}`),
-  `Delivery: ${ks(r.delivery)}`,
-  `Selling Price: ${ks(r.roundedSelling)}`
-];
+    "Bundle Set",
+    `${r.rows.length} perfumes × ${r.ml}ml`,
+    ...r.rows.map((x, i) => `${i + 1}. ${x.p.name}`),
+    `Delivery: ${ks(r.delivery)}`,
+    `Before Round: ${ks(r.selling)}`,
+    `Round Up To: ${ks(r.roundStep)}`,
+    `Bundle Rounded Price: ${ks(r.roundedSelling)}`
+  ];
   const text = lines.join("\n");
   try {
     await navigator.clipboard.writeText(text);
@@ -2340,7 +2315,7 @@ function renderSavedPicker() {
   sel.disabled = false;
   $("loadSelectedBtn").disabled = false;
   sel.innerHTML = '<option value="">— Perfume ရွေးပါ —</option>' + choices.map(({ x, i }) => {
-    return `<option value="${i}" data-name="${escapeHtml(x.name)}">${escapeHtml(x.name)} </option>`;
+    return `<option value="${i}" data-name="${escapeHtml(x.name)}">${escapeHtml(x.name)}</option>`;
   }).join("");
   if (query && choices.length) {
     sel.value = String(choices[0].i);
@@ -3124,7 +3099,6 @@ function parseSheetResponse(resp) {
       directMarkup: num(row, "directMarkup", 15),
       fullSizeMarkup: num(row, "fullSizeMarkup", 15),
       roundTo: num(row, "roundTo", 1000),
-      photoId: text(row, "photoId", ""),
       active: bool(row, "active", true)
     });
   }).filter(x => x && x.active !== false && Number(x.fullPrice) >= 0);
@@ -5511,7 +5485,7 @@ async function stopScanner() {
           .map(x => {
             const name = String(x.name || "");
             const key = name.trim().toLowerCase();
-            return `<option value="${escapeHtml(key)}">${escapeHtml(name)} </option>`;
+            return `<option value="${escapeHtml(key)}">${escapeHtml(name)}</option>`;
           })
           .join("");
 
@@ -7069,7 +7043,7 @@ async function stopScanner() {
     if (hint) {
       hint.textContent = targetManual
         ? `Manual Target Margin သုံးနေပါသည် (Auto Default: ${def}%)`
-        : `${cat.toUpperCase()}  → Auto Target Net Margin: ${def}%`;
+        : `${cat.toUpperCase()} → Auto Target Net Margin: ${def}%`;
     }
   }
 
@@ -7506,141 +7480,5 @@ const SHOP_NAME = "PERFUME SHOP";
       renderCanvas(null);
     }
   }
-  <!-- Paste immediately before the LAST closing body tag -->
-<style>
-:root{--text:#103d32;--muted:#586d63;--border:#ded7c5;--card:#fffef9}
-html,body{background:linear-gradient(125deg,#faf7ee,#eeebde) fixed!important;color:#133d33}
-.app-shell{max-width:1140px}
-.hero,.price-hero{background:radial-gradient(ellipse at 85% 0,#17684e,transparent 64%),linear-gradient(130deg,#073f32,#03271f);border:1px solid #c5a460;color:#ffe7ab;box-shadow:0 10px 25px #12332817}
-.hero{padding:24px;border-radius:22px 22px 0 0;margin:0;align-items:center}
-.hero h1,.price-hero strong{font-family:Georgia,serif;font-weight:500;font-size:clamp(27px,4vw,42px);color:#ffe5a5}
-.hero .eyebrow{color:#f0cf86;letter-spacing:.22em}
-.hero .sub,.module-card>.section-head{display:none}
-.card{background:#fffef9;border:1px solid #ded5be;box-shadow:0 6px 22px #17392d0b}
-.module-card{background:#072f26;padding:8px;border-radius:0 0 18px 18px;border:0}
-.module-card .segmented.seven{display:flex;flex-wrap:wrap;background:transparent;gap:5px}
-.module-card button.seg{flex:1 0 auto;background:transparent!important;color:#f7f0db!important}
-.module-card button.seg:is(.active,:hover),.primary-btn,.quick-sizes button.active{background:linear-gradient(120deg,#f8e4a9,#d7ae5b)!important;color:#102f25!important;border-color:#cda554}
-.section-head h2{border-left:3px solid #b68c39;padding-left:11px;color:#083e30}
-.app-shell input:focus,.app-shell select:focus{outline:2px solid #aa8948;outline-offset:1px}
-.app-shell button{transition:filter .18s,transform .18s}
-.app-shell button:active{transform:translateY(1px)}
-.secondary,.quick-sizes button{background:#fffdf6;border-color:#cdbb95;color:#113f32}
-.price-hero{border-radius:20px;padding:21px;text-align:center}
-.price-hero small,.price-hero span{color:#f9f2d9}
-.bipStage{display:grid;place-items:center;min-height:115px;margin:0 auto 16px;padding-bottom:15px;border-bottom:1px solid #cda75e88}
-.bipStage img{max-width:100%;height:clamp(155px,24vw,245px);object-fit:contain;border-radius:16px}
-.bipStage svg{width:86px;color:#efd69a}
-#bipAdmin{background:#f7f4e9;border:1px solid #dbc79d;border-radius:18px;padding:16px;margin:16px 0}
-#bipAdmin .bipStage{background:#093e32;border-radius:12px;padding:10px}
-#bipAdmin img{height:145px}
-#bipAdmin button{margin:6px 3px}
-#bipAdmin output{display:block;font-size:14px;line-height:1.7}
-@media(max-width:600px){.module-card button.seg{flex-basis:30%;font-size:12px;padding:9px 4px}.hero{padding:17px}.card:not(.module-card){padding:13px}.app-shell{padding:10px}}
-</style>
-<script>
-(()=>{
-const el=id=>document.getElementById(id);
-document.querySelector('.hero .eyebrow').textContent='BIP  •  PERFUME';
-const box=document.createElement('section');
-box.id='bipAdmin';
-box.innerHTML='<h3>Perfume Photo</h3><label>Upload Photo<input type="file" accept="image/jpeg,image/png,image/webp" id="bipFile"></label><button type="button" class="primary-btn" id="bipSave">Save Photo</button><button type="button" class="secondary" id="bipCancel">Cancel</button><button type="button" class="danger-text" id="bipRemove">Remove Photo</button><output id="bipMsg" aria-live="polite"></output>';
-el('adminName').closest('.grid').after(box);
-const byName=s=>String(s||'').trim().toLowerCase();
-const token=()=>crypto.randomUUID().replaceAll('-','');
-const cache=new Map(),requests=new Map();
-function read(id){
- if(cache.has(id))return Promise.resolve(cache.get(id));
- if(requests.has(id))return requests.get(id);
- const job=new Promise(resolve=>{
-  const cb='bipPhoto_'+token(),tag=document.createElement('script');
-  const end=src=>{
-   clearTimeout(timer);tag.remove();delete window[cb];requests.delete(id);
-   if(src){if(cache.size>=24)cache.delete(cache.keys().next().value);cache.set(id,src)}
-   resolve(src);
-  };
-  const timer=setTimeout(()=>end(''),20000);
-  window[cb]=end;tag.onerror=()=>end('');
-  tag.src=APPS_SCRIPT_URL+'?photo='+encodeURIComponent(id)+'&callback='+cb;
-  document.head.append(tag);
- });
- requests.set(id,job);return job;
-}
-const msg=el('bipMsg'),picker=el('bipFile');
-let draft='',owner='',revision=0,busy=false;
-const stage=parent=>{
- const node=document.createElement('div');node.className='bipStage';parent.prepend(node);return node;
-};
-const slots=[['name',stage(el('recommended').closest('.price-hero'))],['loName',stage(el('loSellingPrice').closest('.price-hero'))],['adminName',stage(box)]];
-const fallback='<svg viewBox="0 0 100 120" fill="none" stroke="currentColor" stroke-width="2"><rect x="32" y="6" width="36" height="19" rx="4"/><path d="M40 25v10h20V25M20 51h60M20 96h60"/><rect x="13" y="35" width="74" height="76" rx="14"/><text x="50" y="80" font-size="20" text-anchor="middle" font-family="Georgia" fill="currentColor" stroke="none">BIP</text></svg>';
-function clear(){revision++;draft='';picker.value='';}
-function current(){return byName(el('adminName').value)}
-function render(){
- const list=getSaved();
- if(owner!==current()){owner=current();clear();msg.textContent=''}
- for(const [field,node] of slots){
-  const name=el(field).value,admin=field==='adminName';
-  const id=list.find(p=>byName(p.name)===byName(name))?.photoId||'';
-  const preview=admin&&draft,key=preview?'draft'+revision:id;
-  if(node.dataset.key===key)continue;
-  node.dataset.key=key;node.innerHTML=fallback;
-  if(!preview&&!/^bip[a-f0-9]{32}$/.test(id))continue;
-  const show=src=>{
-   if(node.dataset.key!==key)return;
-   if(!src){setTimeout(()=>{if(node.dataset.key===key)delete node.dataset.key},30000);return}
-   const img=new Image();img.alt=name;img.src=src;node.replaceChildren(img);
-  };
-  if(preview)show(draft);else read(id).then(show);
- }
-}
-picker.onchange=async()=>{
- const f=picker.files[0];if(!f)return;
- render();const n=++revision;draft='';
- if(!owner||f.size>16000000){msg.textContent='Perfume ရွေးပြီး 16 MB အောက် ပုံတင်ပါ။';return}
- msg.textContent='ပုံပြင်ဆင်နေပါတယ်…';
- try{
-  const img=await createImageBitmap(f);
-  const c=document.createElement('canvas'),k=Math.min(1,800/Math.max(img.width,img.height));
-  c.width=Math.max(1,Math.round(img.width*k));c.height=Math.max(1,Math.round(img.height*k));
-  const ctx=c.getContext('2d');ctx.fillStyle='#fffdf6';ctx.fillRect(0,0,c.width,c.height);ctx.drawImage(img,0,0,c.width,c.height);img.close();
-  if(n!==revision||current()!==owner)return;
-  for(const q of [.86,.72,.56,.4]){
-   const src=c.toDataURL('image/jpeg',q);if(src.length<400000){draft=src;break}
-  }
-  if(!draft)throw Error();
-  msg.textContent='Preview အဆင်ပြေရင် Save Photo နှိပ်ပါ။';render();
- }catch{msg.textContent='ပုံကို ဖတ်မရပါ။ JPG သို့မဟုတ် PNG ပုံငယ်နဲ့ ထပ်ကြိုးစားပါ။'}
-};
-el('bipCancel').onclick=()=>{clear();msg.textContent='';render()};
-async function save(remove){
- if(busy)return;render();
- const name=owner,p=getSaved().find(x=>byName(x.name)===name);
- const password=el('adminPassword').value;
- if(!password||!p||!liveSheetReady||!adminLoadedExisting||byName(adminOriginalName)!==name||adminPendingWrite){msg.textContent='Admin Password ထည့်ပြီး LIVE စာရင်းက ရေမွှေးကို Load လုပ်ပါ။ အသစ်ဆို Save LIVE အရင်လုပ်ပါ။';return}
- if(remove&&(!p.photoId||!confirm(p.name+' ရဲ့ပုံကို ဖယ်မလား?')))return;
- if(!remove&&!draft){msg.textContent='ပုံအရင်ရွေးပါ။';return}
- const id=remove?'':'bip'+token(),src=draft;
- const controls=box.querySelectorAll('button,input');
- busy=true;controls.forEach(x=>x.disabled=true);msg.textContent='LIVE Sheet မှာ စစ်နေပါတယ်…';
- try{
-  await fetch(APPS_SCRIPT_URL,{method:'POST',mode:'no-cors',body:new URLSearchParams({action:'bipPhoto',name:p.name,password,previous:p.photoId||'',token:id,remove:remove?'yes':'no',jpeg:remove?'':src.split(',')[1]}),signal:AbortSignal.timeout(30000)});
-  for(let i=0;i<15;i++){
-   await new Promise(r=>setTimeout(r,2000));
-   const match=livePerfumes.find(x=>byName(x.name)===name);
-   if(match&&match.photoId===id){
-    if(id)cache.set(id,src);
-    if(current()===name){clear();msg.textContent=remove?'ပုံဖယ်ပြီးပါပြီ။':'ပုံသိမ်းပြီးပါပြီ။'}
-    render();return;
-   }
-  }
-  throw Error();
- }catch{msg.textContent='Save အတည်မပြုနိုင်ပါ။ Refresh LIVE လုပ်ပြီး ပုံ၊ Password နဲ့ Deployment ကိုစစ်ပါ။'}
- finally{busy=false;controls.forEach(x=>x.disabled=false)}
-}
-el('bipSave').onclick=()=>save(false);
-el('bipRemove').onclick=()=>save(true);
-render();setInterval(render,700);
-})();
-</script>
 </body>
 </html>
