@@ -329,7 +329,7 @@ small[id^="bundleCost"],
           <input id="deliveryCharge" type="number" value="5000" readonly />
         </label>
         <label class="decant-only">
-          <span>Round Price Up To (Ks)</span>
+          <span>Decant Round Up To (Ks)</span>
           <input id="roundTo" type="number" min="1" step="100" value="1000" />
         </label>
       </div>
@@ -400,6 +400,7 @@ small[id^="bundleCost"],
         <div class="stat"><span>Full Bottle Cost</span><strong id="fullSizeCost">0 Ks</strong></div>
         <div class="stat highlight"><span id="fullSizeMarkupLabel">Margin Profit</span><strong id="fullSizeProfit">0 Ks</strong></div>
         <div class="stat"><span>Margin Used</span><strong id="fullSizeMarginUsed">15%</strong></div>
+        <div class="stat"><span>Rounding Adjustment</span><strong id="fullSizeRounding">0 Ks</strong></div>
         <div class="stat"><span>Price Before Deli</span><strong id="fullSizeBeforeDeli">0 Ks</strong></div>
         <div class="stat"><span>Delivery Charge</span><strong id="fullSizeDeli">5,000 Ks</strong></div>
       </div>
@@ -905,7 +906,7 @@ small[id^="bundleCost"],
           <input id="adminFullSizeMarkup" type="number" min="0" max="100" step="0.5" value="15" />
           <small style="color:var(--muted);font-size:11px">Admin မှာ တိုက်ရိုက်ပြင်နိုင်ပါတယ်။</small>
         </label>
-        <label id="adminRoundToField" class="admin-decant-field"><span>Round Price Up To (Ks)</span><input id="adminRoundTo" type="number" min="1" step="100" value="1000" /></label>
+        <label id="adminRoundToField" class="admin-decant-field"><span>Decant Round Up To (Ks)</span><input id="adminRoundTo" type="number" min="1" step="100" value="1000" /></label>
       </div>
       <div class="admin-editor-actions">
         <button id="adminRefreshBtn" class="secondary" type="button">Refresh LIVE</button>
@@ -1305,13 +1306,19 @@ function restoreFullSizeMargin() {
   if ($("fullSizeMarginInput")) $("fullSizeMarginInput").value = String(v);
 }
 
+function roundFullSizePrice(price) {
+  // Avoid an extra 1,000 Ks when percentage math lands just above a multiple.
+  const thousands = price / 1000;
+  return Math.ceil(thousands - 4 * Number.EPSILON * Math.abs(thousands)) * 1000;
+}
+
 function calcFullSize() {
   const fullPrice = n("fullPrice");
   const markupPct = fullSizeMarginPct();
   const deliveryCharge = 5000;
   const markupAmount = fullPrice * markupPct / 100;
-  const beforeDeli = fullPrice + markupAmount;
-  const recommended = beforeDeli + deliveryCharge;
+  const recommended = roundFullSizePrice(fullPrice + markupAmount + deliveryCharge);
+  const beforeDeli = recommended - deliveryCharge;
   return { fullPrice, markupPct, deliveryCharge, markupAmount, beforeDeli, recommended };
 }
 
@@ -1334,9 +1341,10 @@ function calculate() {
     $("fullSizeMarkupLabel").textContent = `Margin Profit (${r.markupPct}%)`;
     $("fullSizeProfit").textContent = ks(r.markupAmount);
     $("fullSizeMarginUsed").textContent = `${r.markupPct}%`;
+    $("fullSizeRounding").textContent = ks(r.beforeDeli - (r.fullPrice + r.markupAmount));
     $("fullSizeBeforeDeli").textContent = ks(r.beforeDeli);
     $("fullSizeDeli").textContent = ks(r.deliveryCharge);
-    $("formulaText").textContent = `Full Size Selling Price = Full Bottle Cost + (Full Bottle Cost × ${r.markupPct}%) + 5,000 Ks Deli`;
+    $("formulaText").textContent = `Full Size Selling Price = Full Bottle Cost + (Full Bottle Cost × ${r.markupPct}%) + 5,000 Ks Deli, rounded up to 1,000 Ks`;
     return { mode, ...r };
   }
   const size = Math.max(0.5, n("decantMl") || 10);
@@ -1399,7 +1407,7 @@ function updateModeUI() {
     $("inputTitle").textContent = "Full Size Inputs";
     $("resultTitle").textContent = "Full Size Result";
     $("priceHeroLabel").textContent = "Full Size Selling Price (with Deli)";
-    $("inputHint").textContent = "Full Size is completely separate from decant pricing.";
+    $("inputHint").textContent = "Full Size prices round up to the next 1,000 Ks including delivery.";
   }
 }
 
@@ -4698,7 +4706,7 @@ window.deleteCredit = deleteCredit;
 
         <div class="footer">
           All prices in Myanmar Kyats (MMK).
-          Full Size includes existing delivery charge.
+          Full Size includes delivery and rounds up to 1,000 Ks.
           — = Price unavailable.
           Internal Staff Price Reference.
         </div>
@@ -5455,13 +5463,12 @@ async function stopScanner() {
     const cost = Math.max(0, n("fullPrice"));
     const feePct = clamp(n("consignment"), 0, 99);
     const profitPct = Math.max(0, n("consignFullProfitPct"));
-    const roundTo = Math.max(1, n("roundTo"));
 
     const feeRate = feePct / 100;
     const profitRate = profitPct / 100;
     const targetNet = cost * (1 + profitRate);
     const exactPrice = (1 - feeRate) > 0 ? targetNet / (1 - feeRate) : 0;
-    const recommended = roundUp(exactPrice, roundTo);
+    const recommended = roundFullSizePrice(exactPrice);
     const feeAmt = recommended * feeRate;
     const netReceipt = recommended - feeAmt;
     const netProfit = netReceipt - cost;
@@ -6028,11 +6035,11 @@ async function stopScanner() {
           else if (cat === "NICHE") profitPct = rules.nicheConsignFull ?? 20;
         } catch {}
         const exact = (1 - feeRate) > 0 ? (cost * (1 + profitPct / 100)) / (1 - feeRate) : 0;
-        return roundUp(exact, roundTo);
+        return roundFullSizePrice(exact);
       } else {
         // Direct Full Size (No Deli added automatically)
         const { fullPct } = getBillDirectAndFullPct(p);
-        return roundUp(cost * (1 + fullPct / 100), roundTo);
+        return roundFullSizePrice(cost + cost * fullPct / 100);
       }
     }
 
