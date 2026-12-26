@@ -3016,6 +3016,7 @@ function clearAdminPassword(){
 function resetAdmin(message,erase=true){
   adminRevision++;
   activeAdmin=null;
+  window.dispatchEvent(new Event("posLogout"));
   if(erase)try{localStorage.removeItem(sessionStoreKey)}catch{}
   clearAdminPassword();
   pwBox.disabled=false;
@@ -3213,7 +3214,9 @@ function processLiveSheetResponse(resp) {
   try {
     const items = parseSheetResponse(resp);
     if (!items.length) throw new Error("No perfume rows");
+    const changedCatalog=livePerfumes.length!==items.length||items.some((x,i)=>x.name!==livePerfumes[i]?.name||x.bottleMl!==livePerfumes[i]?.bottleMl);
     livePerfumes = items;
+    if(changedCatalog)window.dispatchEvent(new Event("catalogChanged"));
     liveSheetReady = true;
     liveSheetLastSuccess = Date.now();
     try { localStorage.setItem(SAVED_KEY, JSON.stringify(items)); } catch {}
@@ -5719,40 +5722,276 @@ async function stopScanner() {
   let billCart = [];
   let lastIssuedBill = null;
 
-  function readJson(key, fallback) {
+// One validated operation yields one journal entry. Shared by the POS and Apps Script.
+function inventoryEntry_(state, op) {
+  const fail = message => { throw new Error('POS ' + message); };
+  const nameKey = name => {
+    const key = String(name || '').trim().toLowerCase();
+    if (!key || key.length > 200 || Object.prototype.hasOwnProperty.call(Object.prototype,key)) fail('Perfume အမည် စစ်ပါ။');
+    return key;
+  };
+  const qty = (v,scale=1) => {
+    const units = Math.round(v * scale);
+    if (typeof v !== 'number' || !Number.isFinite(v) || v < 0 || units > 1e10 || Math.abs(v*scale-units)>0.000001)
+      fail('လုံးရေကို ကိန်းပြည့်၊ ml ကို ဒဿမ ၂ နေရာအထိ ထည့်ပါ။');
+    return units;
+  };
+  if (typeof op.id!=='string' || !/^[a-f0-9]{32}$/.test(op.id) || op.rev !== state.rev) fail('စာရင်းပြောင်းသွားပါပြီ။ လက်ကျန်ပြန်စစ်ပါ။');
+  const time = new Date().toISOString();
+  const changes = {};
+  let bill = null;
+  function adjust(item, ml, sealed) {
+    const key = nameKey(item.name);
+    if (!changes[key]) {
+      const before = state.stock[key] || {openMl:0,sealedBottles:0};
+      changes[key] = {name:String(item.name).trim(), bottleMl:before.bottleMl || item.bottleMl || 100,
+        openMl:qty(before.openMl,100)/100, sealedBottles:qty(before.sealedBottles), dm:0, ds:0, updatedAt:time};
+    }
+    const c=changes[key];
+    c.dm+=ml; c.ds+=sealed;
+  }
+  function applyLines(items,sign) {
+    if (!Array.isArray(items) || !items.length || items.length>150) fail('Bill ပစ္စည်းစာရင်း စစ်ပါ။');
+    items.forEach(it=>{
+      const n=qty(it.qty), ml=qty(it.mlEach,100);
+      if (typeof it.name!=='string' || !n || !ml || typeof it.isFull!=='boolean' || !Number.isFinite(it.unitPrice) || it.unitPrice<0) fail('Bill အရေအတွက်နှင့် ဈေးနှုန်း စစ်ပါ။');
+      adjust(it,it.isFull?0:sign*ml*n,it.isFull?sign*n:0);
+    });
+  }
+  if (['sale','edit','cancel'].includes(op.kind)) {
+    const old=state.bills.find(x=>x.id===op.bill.id);
+    if (op.kind==='sale') {
+      if (old || op.bill.id!=='bill_'+op.id) fail('Bill ရှိပြီးသားပါ။');
+    } else {
+      if (!old || old.status!=='active' || (old.version||1)!==op.version) fail('Bill ကို ပြင်ထားပြီးပါပြီ။ ပြန်ဖွင့်စစ်ပါ။');
+      applyLines(old.items,1);
+    }
+    if (op.kind==='cancel') {
+      bill={...old,status:'cancelled',updatedAt:time};
+    } else {
+      bill={...op.bill,status:'active',createdAt:old?old.createdAt:time,updatedAt:time};
+      if (typeof bill.billNo!=='string' || !/^INV-[A-Za-z0-9-]+$/.test(bill.billNo) || !/^\d{4}-\d{2}-\d{2}$/.test(bill.date)) fail('Bill No / Date စစ်ပါ။');
+      if (old) bill.billNo=old.billNo;
+      applyLines(bill.items,-1);
+      bill.sub=bill.items.reduce((sum,x)=>sum+x.qty*x.unitPrice,0);
+      if (![bill.deli,bill.disc,bill.sub].every(v=>Number.isFinite(v)&&v>=0)) fail('Bill ငွေပမာဏ စစ်ပါ။');
+      bill.grand=Math.max(0,bill.sub+bill.deli-bill.disc);
+    }
+    bill.version=old?(old.version||1)+1:1;
+  } else {
+    const before=state.stock[nameKey(op.name)]||{openMl:0,sealedBottles:0};
+    const size=qty(op.bottleMl,100);
+    if (!size) fail('ပုလင်းပမာဏ စစ်ပါ။');
+    let dm=qty(op.ml,100), ds=qty(op.sealed);
+    if (op.kind==='open') { dm=size; ds=-1; }
+    else if (op.kind==='count') { dm-=qty(before.openMl,100); ds-=qty(before.sealedBottles); }
+    else if (['tester','gift','waste'].includes(op.kind)) {
+      if (op.kind!=='gift' && ds) fail('ml ပမာဏသာ ထည့်ပါ။');
+      dm=-dm; ds=-ds;
+    } else if (op.kind!=='in') fail('Stock အမျိုးအစား စစ်ပါ။');
+    if (!dm && !ds) fail('လက်ကျန်ပြောင်းလဲမှု မရှိပါ။');
+    adjust(op,dm,ds);
+    changes[nameKey(op.name)].bottleMl=size/100;
+  }
+  const lines=Object.values(changes);
+  for (const c of lines) {
+    const ml=qty(c.openMl,100)+c.dm, sealed=c.sealedBottles+c.ds;
+    if (ml<0) fail(c.name+' • '+c.openMl+' ml သာရှိပါတယ်။ '+(-c.dm/100)+' ml လိုပါတယ်။');
+    if (sealed<0) fail(c.name+' • ပုလင်းအပိတ် '+c.sealedBottles+' လုံးသာရှိပါတယ်။ '+(-c.ds)+' လုံးလိုပါတယ်။');
+    c.openMl=qty(ml)/100; c.sealedBottles=qty(sealed); c.dm/=100;
+  }
+  return {id:op.id,kind:op.kind,time,lines,bill,note:String(op.note||'').trim().slice(0,150)};
+}
+function recordInventory_(state,entry) {
+  for (const line of entry.lines) {
+    const {dm,ds,...balance}=line;
+    state.stock[line.name.toLowerCase()]=balance;
+  }
+  if (entry.bill) {
+    state.bills=[entry.bill,...state.bills.filter(b=>b.id!==entry.bill.id)].slice(0,500);
+  }
+  const {bill,...movement}=entry;
+  state.log=[{...movement,ref:bill?bill.billNo:''},...state.log].slice(0,300);
+  state.rev++;
+}
+
+  const LOCAL_POS = "perfume.inventory.v4";
+  const LIVE_POS = LOCAL_POS + ".live";
+  const kinds = {in:"အဝင်",count:"လက်ကျန်ညှိ",open:"ပုလင်းဖွင့်",tester:"Tester",gift:"Free Gift",waste:"Wastage",sale:"အရောင်း",edit:"Bill ပြင်",cancel:"Bill Cancel"};
+  const emptyPos = () => ({rev:0,stock:{},bills:[],log:[]});
+  const stockKey = name => String(name||"").trim().toLowerCase();
+  const newId = () => crypto.randomUUID().replace(/-/g,"");
+  function localPos() {
+    const saved=localStorage.getItem(LOCAL_POS);
+    if (saved) return JSON.parse(saved);
+    return {...emptyPos(),stock:JSON.parse(localStorage.getItem(STOCK_KEY)||"{}"),bills:JSON.parse(localStorage.getItem(BILLS_KEY)||"[]")};
+  }
+  let live=localStorage.getItem(LIVE_POS)==="yes", connected=false, pending=false, syncing=null;
+  let state=live?emptyPos():localPos();
+  let uncertain=null;
+  function getStockMap(){return state.stock}
+  function getBills(){return state.bills}
+  function getItemStock(name, bottleMl=100) {
+    return (Object.prototype.hasOwnProperty.call(state.stock,stockKey(name))&&state.stock[stockKey(name)])||{openMl:0,sealedBottles:0,bottleMl:Number(bottleMl)||100};
+  }
+  function posNotice(message, bad=false) {
+    const status=$("posMode");
+    status.textContent=live?(connected?"● LIVE":"LIVE • ချိတ်ဆက်ရန်"):"ဒီစက်မှာသာ";
+    status.style.color=live&&connected?"#076144":"#905100";
+    $("posMessage").textContent=message;
+    $("posMessage").style.color=bad?"#ae231d":"#315348";
+    $("posConnect").textContent=live?"↻ LIVE ပြန်စစ်":"LIVE ချိတ်မယ်";
+    $("posLocal").hidden=!live;
+    $("stockImportBtn").disabled=live;
+    $("stockExportBtn").disabled=live&&!connected;
+  }
+  function updatePosCredit(bill){
+    try {syncCreditForBill(bill);}
+    catch {alert("Stock နဲ့ Bill ကို သိမ်းပြီးပါပြီ။ ဒီစက်ရဲ့ Credit စာရင်း ပြန်စစ်ပါ။");}
+  }
+  function redrawPos() {
+    renderBillPerfumePicker();
+    renderStockList();
+    renderBillHistory();
+  }
+  function clearPosDetails(){
+    editingBillId=null;
+    $("billEditPanel").innerHTML="";
+    $("billEditPanel").classList.add("hidden");
+    lastIssuedBill=null;
+    $("billReceiptBox").classList.add("hidden");
+    $("billReceiptPreview").textContent="";
+    $("billMsg").textContent="";
+    $("moveDialog").close?.();
+  }
+  function disconnectPos() {
+    if(!live)return;
+    connected=false;state=emptyPos();clearPosDetails();redrawPos();
+    posNotice("Admin မှာ ရက် ၃၀ Login ဝင်ပြီး LIVE ပြန်စစ်ပါ။",true);
+  }
+  async function stockApi(operation,rev) {
+    const session=adminCredential();
+    if(!session?.adminSession) throw Error("Admin မှာ ရက် ၃၀ Login အရင်ဝင်ပါ။");
+    const response=await authRequest({action:"stockV4",adminSession:session.adminSession,rev:String(rev),
+      ...(operation?{operation:JSON.stringify(operation)}:{})});
+    if(adminCredential()!==session) throw Error("Admin Login ပြန်ဝင်ပါ။");
+    if(response.status==="error") {resetAdmin("Login ပြန်ဝင်ပါ။");throw Error("Admin Login ပြန်ဝင်ပါ။");}
+    if(response.status==="setup"||response.status==="unknown_action") throw Error("Apps Script မှာ setupStockV4 Run ပြီး V4 ကို Deploy လုပ်ပါ။");
+    if(response.status==="busy") throw Error("အခြားစက်က သိမ်းနေပါတယ်။ ခဏနေ ပြန်စမ်းပါ။");
+    if(response.status==="invalid") throw Error(response.message);
+    if(!["same","ok","conflict"].includes(response.status)) throw Error("Stock Journal ချိတ်ဆက်မှု စစ်ပါ။");
+    return response;
+  }
+  function useLive(force=false){
+    if(pending || (!live&&!force))return;
+    if(syncing)return syncing;
+    if (!activeAdmin) {posNotice("Admin tab မှာ ရက် ၃၀ Login ဝင်ပြီး LIVE ချိတ်ပါ။",true);return;}
+    const changingMode=!live;
+    if(changingMode)$("posBillModule").inert=true;
+    if(force)posNotice("Google Sheet ချိတ်နေပါတယ်…");
+    syncing=(async()=>{
+      try {
+        const res=await stockApi(null,connected&&!force?state.rev:-1);
+        if (res.state) {
+          if(!live){
+            localStorage.setItem(LIVE_POS,"yes");
+            clearPosDetails();live=true;
+          }
+          state=res.state;
+          connected=true;
+          redrawPos();
+        }
+        if (uncertain) {
+          const found=state.log.find(x=>x.id===uncertain.id);
+          if(found && uncertain.kind==="sale"){billCart=[];renderBillCart();}
+          if(found && uncertain.bill) {
+            const saved=state.bills.find(x=>x.id===uncertain.bill.id);
+            if(saved) {
+              clearPosDetails();
+              updatePosCredit(saved);
+              if(saved.status==="active"){
+                lastIssuedBill=saved;
+                $("billReceiptBox").classList.remove("hidden");
+                $("billReceiptPreview").textContent=buildReceiptText(saved);
+              }
+            }
+          }
+          const msg=found?"သိမ်းပြီးပါပြီ။ "+(found.ref||kinds[found.kind]):"နောက်ဆုံးလုပ်ဆောင်ချက်ကို မှတ်တမ်းမှာ စစ်ပြီးမှ ဆက်လုပ်ပါ။";
+          uncertain=null;posNotice(msg,!found);alert(msg);
+        } else if(force||res.state||!connected) posNotice("Google Sheet နှင့် ချိတ်ထားပါသည်။");
+        connected=true;
+      } catch(e) {
+        if(live)connected=false;
+        posNotice(e.message||"LIVE ပြန်စစ်ပါ။",true);
+      } finally {syncing=null;if(changingMode)$("posBillModule").inert=false;}
+    })();
+    return syncing;
+  }
+  async function commitPos(op){
+    if(pending)return false;
+    pending=true;
+    const view=$("posBillModule");
+    view.inert=true;
+    let sent=false;
     try {
-      const v = JSON.parse(localStorage.getItem(key) || "null");
-      return v !== null ? v : fallback;
-    } catch { return fallback; }
+      if(syncing)await syncing;
+      if(live&&(!connected||uncertain))throw Error("LIVE ပြန်စစ်ပြီးမှ ဆက်လုပ်ပါ။");
+      if(op.rev!==state.rev)throw Error("လက်ကျန်ပြောင်းသွားပါပြီ။ ပြန်စစ်ပါ။");
+      const entry=inventoryEntry_(state,op);
+      if(live) {
+        posNotice("Google Sheet မှာ သိမ်းနေပါတယ်…");
+        sent=true;
+        const res=await stockApi(op,state.rev);
+        sent=false;
+        state=res.state;
+        if(res.status==="conflict"){redrawPos();throw Error("အခြားစက်မှာ စာရင်းပြောင်းသွားပါတယ်။ လက်ကျန်ပြန်စစ်ပါ။");}
+      } else {
+        const save=()=>{
+          const next=localPos();
+          if(next.rev!==op.rev){state=next;redrawPos();throw Error("Stock ပြောင်းသွားပါပြီ။ ထပ်စစ်ပါ။");}
+          if(localStorage.getItem(LIVE_POS)==="yes")throw Error("LIVE ပြန်စစ်ပါ။");
+          recordInventory_(next,entry);
+          localStorage.setItem(LOCAL_POS,JSON.stringify(next));
+          state=next;
+        };
+        if(navigator.locks)await navigator.locks.request(LOCAL_POS,save);
+        else save();
+      }
+      posNotice(kinds[op.kind]+" • သိမ်းပြီးပါပြီ။");
+      redrawPos();
+      return true;
+    } catch(e) {
+      let msg=String(e.message||"သိမ်းမရပါ။").replace(/^POS /,"");
+      if(sent){connected=false;uncertain=op;msg+=" သိမ်းပြီးမပြီး LIVE ပြန်စစ်ပါ။";}
+      posNotice(msg,true);
+      $("billMsg").textContent=msg;$("billMsg").className="admin-msg error";
+      alert(msg);return false;
+    } finally {pending=false;view.inert=false;}
   }
-  function writeJson(key, val) {
-    try { localStorage.setItem(key, JSON.stringify(val)); } catch {}
-  }
-
-  function getStockMap() { return readJson(STOCK_KEY, {}); }
-  function saveStockMap(map) { writeJson(STOCK_KEY, map); }
-  function getBills() { const list = readJson(BILLS_KEY, []); return Array.isArray(list) ? list : []; }
-  function saveBills(list) { writeJson(BILLS_KEY, list.slice(0, 500)); }
-
-  function stockKey(name) { return String(name || "").trim().toLowerCase(); }
-  function getItemStock(name, defaultBottleMl = 100) {
-    const map = getStockMap();
-    const k = stockKey(name);
-    const rec = map[k];
-    if (!rec) return { openMl: 0, sealedBottles: 0, bottleMl: Number(defaultBottleMl) || 100 };
-    return {
-      openMl: Math.max(0, Number(rec.openMl) || 0),
-      sealedBottles: Math.max(0, Number(rec.sealedBottles) || 0),
-      bottleMl: Number(rec.bottleMl) || Number(defaultBottleMl) || 100
+  function initInventory(){
+    posNotice(live?"Admin Login ဝင်ပြီး LIVE ပြန်စစ်ပါ။":"စက်အားလုံးမှာ လက်ကျန်တူဖို့ စာရင်းမသွင်းမီ LIVE ချိတ်ပါ။");
+    $("posConnect").onclick=()=>{
+      if(!live&&(billCart.length||editingBillId||$("moveDialog").open))return alert("လက်ရှိ Bill ကို အရင်ပြီးအောင်လုပ်ပါ။");
+      if(!live&&(state.bills.length||Object.keys(state.stock).length)&&!confirm("ဒီစက်ထဲက စာရင်းကို သီးခြားထားပါမယ်။ LIVE ထဲ အလိုအလျောက် မကူးပါ။ ဆက်ချိတ်မလား။"))return;
+      useLive(true);
     };
-  }
-  function setItemStock(name, patch) {
-    const map = getStockMap();
-    const k = stockKey(name);
-    if (!k) return;
-    const cur = getItemStock(name);
-    map[k] = { ...cur, ...patch, name: String(name).trim(), updatedAt: new Date().toISOString() };
-    saveStockMap(map);
+    $("posLocal").onclick=()=>{
+      if(pending||syncing||uncertain||editingBillId||billCart.length)return alert("လက်ရှိလုပ်ဆောင်ချက်ကို အရင်ပြီးအောင်လုပ်ပါ။");
+      if(!confirm("LIVE ကနေ ထွက်ပြီး ဒီစက်ထဲက သီးခြားစာရင်းကို သုံးမလား။ Google Sheet ကို ပြောင်းမည်မဟုတ်ပါ။"))return;
+      localStorage.removeItem(LIVE_POS);live=connected=false;state=localPos();clearPosDetails();redrawPos();posNotice("Google Sheet ကို မပို့ပါ။");
+    };
+    window.addEventListener("storage",e=>{
+      if(e.key===LIVE_POS && (e.newValue==="yes")!==live)location.reload();
+      if(!live&&e.key===LOCAL_POS&&!pending){state=localPos();redrawPos();}
+    });
+    window.addEventListener("posLogout",disconnectPos);
+    window.addEventListener("catalogChanged",()=>{
+      if(mode==="posbill"){renderBillPerfumePicker();renderStockList();}
+    });
+    const syncVisible=()=>{if(live&&mode==="posbill"&&!document.hidden&&activeAdmin&&!pending)useLive();};
+    document.addEventListener("visibilitychange",syncVisible);
+    window.addEventListener("focus",syncVisible);
+    setInterval(syncVisible,15000);
   }
 
   // 1. Add "Bill & Stock" button in Calculator Module bar
@@ -5779,6 +6018,51 @@ async function stopScanner() {
         <button type="button" id="posTabHistoryBtn" class="secondary">📜 Bill မှတ်တမ်း</button>
       </div>
     </div>
+
+    <style>
+      #posBillModule .posbar{background:#f4f7f0;border:1px solid #d3dfd6;border-radius:14px;padding:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:16px}
+      #posMessage{font-size:12px;line-height:1.75}
+      #posBillModule .posbar button{padding:9px 13px;font-size:12px}
+      #posBillModule [hidden]{display:none!important}
+      #moveDialog{box-sizing:border-box;max-height:88dvh;overflow:auto;border:1px solid #c9d5cf;color:#133d33;background:#fffef9;border-radius:20px;padding:22px;width:min(425px,92vw);box-shadow:0 24px 68px #052c3040}
+      #moveDialog::backdrop{background:#001f1bb0}
+      #moveForm{display:grid;gap:14px}
+      #moveForm h3{margin:0;overflow-wrap:anywhere}
+      #moveForm label{font-size:13px;display:grid;gap:5px}
+      #moveForm input,#moveForm select{min-width:0;width:100%;font-size:16px}
+      #moveForm .pair{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+      @media(max-width:640px){#posBillModule .section-head{flex-direction:column;align-items:stretch}#posBillModule .section-head>div:last-child{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))}#posBillModule .section-head button{font-size:11px;padding:8px 3px}#stockList button{flex:1 1 145px}}
+      #stockLog{max-height:340px;overflow:auto}
+      #stockLog article{padding:12px 4px;border-bottom:1px solid #e8dfcf;font-size:13px;line-height:1.8;overflow-wrap:anywhere}
+      #stockLog small,#moveBalance{color:#536c64}
+      #stockList button:disabled{opacity:.5;cursor:not-allowed}
+    </style>
+    <div class="posbar">
+      <div style="flex:1;min-width:185px"><strong id="posMode"></strong><div id="posMessage" role="status"></div></div>
+      <button type="button" class="primary-btn" id="posConnect">LIVE ချိတ်မယ်</button>
+      <button type="button" class="secondary" id="posLocal" hidden>ဒီစက်စာရင်း</button>
+    </div>
+    <dialog id="moveDialog" aria-labelledby="moveTitle">
+      <form id="moveForm">
+        <div><h3 id="moveTitle"></h3><small id="moveBalance"></small></div>
+        <label>လုပ်ဆောင်ချက်
+          <select id="moveKind">
+            <option value="in">Stock အဝင် (+)</option>
+            <option value="tester">Tester (−)</option>
+            <option value="gift">Free Gift (−)</option>
+            <option value="waste">Wastage / ဖိတ်ကျ (−)</option>
+            <option value="count">လက်ကျန်အမှန် သတ်မှတ်ရန်</option>
+          </select>
+        </label>
+        <div class="pair">
+          <label>ဖွင့်ပြီးအရည် (ml)<input id="moveMl" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0"></label>
+          <label id="sealedLabel">ပုလင်းအပိတ် (လုံး)<input id="moveSealed" type="number" min="0" step="1" inputmode="numeric" placeholder="0"></label>
+        </div>
+        <label>မှတ်ချက် (လိုလျှင်)<input id="moveNote" maxlength="150" placeholder="ဥပမာ ပစ္စည်းအဝင် ဘောင်ချာနံပါတ်"></label>
+        <div id="movePreview" role="status" style="background:#f0f4eb;border-radius:10px;padding:10px;font-size:13px"></div>
+        <div class="pair"><button type="button" class="secondary" id="closeMove">မလုပ်တော့ပါ</button><button class="primary-btn" id="applyMove">သိမ်းမယ်</button></div>
+      </form>
+    </dialog>
 
     <!-- SUB-TAB 1: CREATE BILL -->
     <div id="posViewBill">
@@ -5903,6 +6187,8 @@ async function stopScanner() {
         </div>
       </div>
       <div id="stockSummaryStats" class="stats" style="margin-bottom:12px"></div>
+      <div id="stockMissing" style="color:#904020;font-size:13px"></div>
+      <details style="margin:10px 0 14px"><summary style="cursor:pointer;font-weight:bold">အဝင် / အထွက် မှတ်တမ်း (နောက်ဆုံး ၃၀၀)</summary><div id="stockLog"></div></details>
       <div id="stockList" style="display:grid;gap:8px;max-height:520px;overflow-y:auto"></div>
     </div>
 
@@ -5931,6 +6217,7 @@ async function stopScanner() {
       $("leftoverModule")?.classList.add("hidden");
       $("adminModule")?.classList.add("hidden");
       $("posBillModule")?.classList.remove("hidden");
+      if(live)useLive(true);
       renderBillPerfumePicker();
       autoFillUnitPrice();
       renderStockList();
@@ -5951,6 +6238,7 @@ async function stopScanner() {
     $("posTabBillBtn").className = which === "bill" ? "primary-btn" : "secondary";
     $("posTabStockBtn").className = which === "stock" ? "primary-btn" : "secondary";
     $("posTabHistoryBtn").className = which === "history" ? "primary-btn" : "secondary";
+    if (live) useLive();
     if (which === "stock") renderStockList();
     if (which === "history") renderBillHistory();
   }
@@ -6204,7 +6492,7 @@ async function stopScanner() {
     const sizeChoice = $("billItemSize").value;
     const isFull = sizeChoice === "full";
     const mlEach = isFull ? Number(p.bottleMl || 100) : (sizeChoice === "custom" ? Math.max(0.5, n("billItemCustomMl")) : Number(sizeChoice));
-    if (!isFull && mlEach <= 0) { $("billMsg").textContent = "Custom ml မှန်ကန်စွာ ထည့်ပါ။"; $("billMsg").className = "admin-msg error"; return; }
+    if ((!isFull && mlEach <= 0) || (sizeChoice==="custom" && (n("billItemCustomMl")<0.5 || Math.abs(mlEach*100-Math.round(mlEach*100))>0.000001))) { $("billMsg").textContent = "Custom ml မှန်ကန်စွာ ထည့်ပါ။"; $("billMsg").className = "admin-msg error"; return; }
     const qty = Math.max(1, Math.round(n("billItemQty")));
     const unitPrice = Math.max(0, n("billItemUnitPrice"));
     const sizeLabel = isFull ? `Full Size (${mlEach}ml)` : `${mlEach}ml`;
@@ -6332,37 +6620,13 @@ async function stopScanner() {
     </body></html>`;
   }
 
-  $("billIssueBtn")?.addEventListener("click", () => {
+  $("billIssueBtn")?.addEventListener("click", async () => {
+    if(pending)return;
     if (!billCart.length) {
       $("billMsg").textContent = "Bill ထဲ ပစ္စည်းအနည်းဆုံး ၁ မျိုး ထည့်ပါ။";
       $("billMsg").className = "admin-msg error";
       return;
     }
-
-    const shortages = [];
-    billCart.forEach(it => {
-      const st = getItemStock(it.name, it.mlEach);
-      if (it.isFull) {
-        if (st.sealedBottles < it.qty) shortages.push(`${it.name} (Sealed Full Bottle လက်ကျန် ${st.sealedBottles} လုံးသာရှိသည်)`);
-      } else {
-        const needMl = it.mlEach * it.qty;
-        if (st.openMl < needMl) shortages.push(`${it.name} (လက်ကျန် ${st.openMl}ml သာရှိပြီး ${needMl}ml လိုသည်)`);
-      }
-    });
-
-    if (shortages.length && !confirm(`Stock မလုံလောက်ပါ:\n• ${shortages.join("\n• ")}\n\nStock ကို 0 အထိနုတ်ပြီး Bill ဆက်ဖွင့်မလား?`)) {
-      return;
-    }
-
-    billCart.forEach(it => {
-      const st = getItemStock(it.name, it.mlEach);
-      if (it.isFull) {
-        setItemStock(it.name, { sealedBottles: Math.max(0, st.sealedBottles - it.qty) });
-      } else {
-        const deductMl = it.mlEach * it.qty;
-        setItemStock(it.name, { openMl: Math.max(0, Number((st.openMl - deductMl).toFixed(2))) });
-      }
-    });
 
     const totals = updateBillTotals();
     const customer = $("billCustomer").value.trim() || "Walk-in";
@@ -6371,10 +6635,11 @@ async function stopScanner() {
     const payment = $("billPayment").value;
     const date = $("billDate").value || todayLocal();
     const note = $("billNote").value.trim();
-    const billNo = "INV-" + Date.now().toString().slice(-6);
+    const requestId=newId();
+    const billNo = "INV-" + requestId.slice(0,10).toUpperCase();
 
     const bill = {
-      id: `bill_${Date.now()}`,
+      id: "bill_"+requestId,
       billNo,
       date,
       customer,
@@ -6388,31 +6653,9 @@ async function stopScanner() {
       createdAt: new Date().toISOString()
     };
 
-    const bills = getBills();
-    bills.unshift(bill);
-    saveBills(bills);
+    if(!await commitPos({id:requestId,rev:state.rev,kind:"sale",bill}))return;
     lastIssuedBill = bill;
-
-    if (payment === "credit" && typeof getCredits === "function" && typeof setCredits === "function") {
-      const summaryItems = bill.items.map(x =>
-        `${x.name} (${x.sizeLabel}) x${x.qty}`
-      ).join(", ");
-      const credits = getCredits();
-      credits.unshift({
-        id: `cred_${Date.now()}`,
-        sourceBillId: bill.id,
-        billNo: bill.billNo,
-        date,
-        customer,
-        contact,
-        itemsSummary: summaryItems,
-        amount: totals.grand,
-        paidAmount: 0,
-        status: "unpaid",
-        note: note || `From ${bill.billNo}`
-      });
-      setCredits(credits);
-    }
+    updatePosCredit(bill);
 
     $("billMsg").textContent = `✅ ${billNo} ထွက်ပြီးပါပြီ။ Stock နုတ်ပြီးပါပြီ။`;
     $("billMsg").className = "admin-msg ok";
@@ -6587,6 +6830,11 @@ async function stopScanner() {
       .sort((a, b) => String(a.name || "").localeCompare(String(b.name || ""), undefined, { sensitivity: "base" }));
     const q = String($("stockSearch")?.value || "").trim().toLowerCase();
     const list = q ? catalog.filter(x => String(x.name || "").toLowerCase().includes(q)) : catalog;
+    if (live && !connected && !state.rev) {
+      root.textContent="LIVE ချိတ်ဆက်ပြီးမှ လက်ကျန်ကြည့်နိုင်ပါတယ်။";
+      statsRoot.textContent=$("stockLog").textContent=$("stockMissing").textContent="";
+      return;
+    }
 
     let totalMl = 0, totalSealed = 0, lowCount = 0;
     catalog.forEach(p => {
@@ -6620,45 +6868,72 @@ async function stopScanner() {
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
             <button type="button" class="secondary" style="padding:6px 10px;font-size:12px" data-open-bottle="${escapeHtml(p.name)}" data-bml="${bMl}">🍾 ပုလင်းသစ် ၁ လုံးဖွင့် (+${bMl}ml)</button>
-            <button type="button" class="primary-btn" style="padding:6px 10px;font-size:12px" data-edit-stock="${escapeHtml(p.name)}" data-bml="${bMl}">✏️ Stock ပြင်ရန်</button>
+            <button type="button" class="primary-btn" style="padding:6px 10px;font-size:12px" data-edit-stock="${escapeHtml(p.name)}" data-bml="${bMl}">အဝင် / အထွက် / လက်ကျန်</button>
           </div>
         </div>
       </div>`;
     }).join("");
 
-    root.querySelectorAll("[data-open-bottle]").forEach(btn => {
-      btn.addEventListener("click", () => {
-        const name = btn.dataset.openBottle;
-        const bMl = Number(btn.dataset.bml || 100);
-        const st = getItemStock(name, bMl);
-        const deductSealed = st.sealedBottles > 0 ? 1 : 0;
-        if (!confirm(`${name} ပုလင်းသစ် ၁ လုံး (${bMl}ml) ဖွင့်ပြီး Decant Stock ထဲ ပေါင်းထည့်မလား?${deductSealed ? "\n(Sealed Full Bottle ၁ လုံး လျှော့ပါမည်)" : ""}`)) return;
-        setItemStock(name, {
-          openMl: Number((st.openMl + bMl).toFixed(2)),
-          sealedBottles: Math.max(0, st.sealedBottles - deductSealed),
-          bottleMl: bMl
-        });
-        renderStockList();
-        renderBillPerfumePicker();
-      });
+    root.querySelectorAll("[data-open-bottle]").forEach(btn=>{
+      btn.disabled=getItemStock(btn.dataset.openBottle).sealedBottles<1;
+      btn.onclick=async()=>{
+        const name=btn.dataset.openBottle, bottleMl=Number(btn.dataset.bml);
+        if(!confirm(name+" • အပိတ် ၁ လုံး နုတ်ပြီး "+bottleMl+" ml ထည့်မလား။"))return;
+        await commitPos({kind:"open",id:newId(),rev:state.rev,name,bottleMl,ml:0,sealed:0});
+      };
     });
+    root.querySelectorAll("[data-edit-stock]").forEach(btn=>{
+      btn.onclick=()=>showMovement(btn.dataset.editStock,Number(btn.dataset.bml));
+    });
+    const orphan=Object.values(state.stock).filter(x=>x.name&&!catalog.some(p=>stockKey(p.name)===stockKey(x.name))&&(x.openMl||x.sealedBottles));
+    $("stockMissing").textContent=orphan.length?"ဈေးစာရင်းထဲ မတွေ့သည့် Stock • "+orphan.map(x=>x.name+" ("+x.openMl+" ml / "+x.sealedBottles+" လုံး)").join(", "):"";
+    const signed=x=>x>0?"+"+x:String(x);
+    $("stockLog").innerHTML=state.log.map(entry=>{
+      const lines=entry.lines.filter(x=>stockKey(x.name).includes(q));
+      if(!lines.length)return "";
+      const rows=lines.map(x=>'<div><b>'+escapeHtml(x.name)+'</b> · '+signed(x.dm)+' ml / '+signed(x.ds)+' လုံး → '+x.openMl+' ml / '+x.sealedBottles+' လုံး</div>').join("");
+      return '<article><strong>'+escapeHtml(kinds[entry.kind]||"Stock")+'</strong> <small>'+escapeHtml(entry.ref||"")+' · '+escapeHtml(new Date(entry.time).toLocaleString())+'</small>'+rows+'<small>'+escapeHtml(entry.note||"")+'</small></article>';
+    }).join("")||'<div class="empty">မှတ်တမ်း မရှိသေးပါ။</div>';
+  }
 
-    root.querySelectorAll("[data-edit-stock]").forEach(btn => {
-      btn.addEventListener("click", () => {
-        const name = btn.dataset.editStock;
-        const bMl = Number(btn.dataset.bml || 100);
-        const st = getItemStock(name, bMl);
-        const newMlStr = prompt(`${name} — ဖွင့်ပြီးသား Decant လက်ကျန် (ml) ထည့်ပါ:`, String(st.openMl));
-        if (newMlStr === null) return;
-        const newSealedStr = prompt(`${name} — မဖွင့်ရသေးသော Sealed Full Bottle အရေအတွက် (လုံး) ထည့်ပါ:`, String(st.sealedBottles));
-        if (newSealedStr === null) return;
-        const openMl = Math.max(0, Number(newMlStr) || 0);
-        const sealedBottles = Math.max(0, Math.round(Number(newSealedStr) || 0));
-        setItemStock(name, { openMl, sealedBottles, bottleMl: bMl });
-        renderStockList();
-        renderBillPerfumePicker();
-      });
-    });
+  function showMovement(name,bottleMl){
+    if(live&&!connected)return alert("LIVE ပြန်စစ်ပါ။");
+    const st=getItemStock(name,bottleMl),rev=state.rev;
+    const dlg=$("moveDialog"), form=$("moveForm"),kind=$("moveKind"),ml=$("moveMl"),sealed=$("moveSealed");
+    $("moveTitle").textContent=name;
+    const describe=(m,s)=>m+" ml  •  ပုလင်းအပိတ် "+s+" လုံး";
+    $("moveBalance").textContent="လက်ရှိ "+describe(st.openMl,st.sealedBottles);
+    $("moveNote").value="";
+    dlg.oncancel=e=>{if(pending)e.preventDefault();};
+    kind.value="in";
+    const operation=()=>({kind:kind.value,name,bottleMl,rev,ml:Number(ml.value),sealed:Number(sealed.value),note:$("moveNote").value,id:newId()});
+    function preview(){
+      try {
+        const line=inventoryEntry_(state,operation()).lines[0];
+        $("movePreview").textContent="သိမ်းပြီး လက်ကျန် "+describe(line.openMl,line.sealedBottles);
+        $("movePreview").style.color="#076144";
+      }catch(e){
+        $("movePreview").style.color="#9a3f18";
+        $("movePreview").textContent=e.message.replace(/^POS /,"");
+      }
+    }
+    kind.onchange=()=>{
+      const count=kind.value==="count";
+      ml.required=sealed.required=count;
+      ml.value=count?st.openMl:"";sealed.value=count?st.sealedBottles:"";
+      $("sealedLabel").hidden=["tester","waste"].includes(kind.value);
+      preview();
+    };
+    ml.oninput=sealed.oninput=preview;kind.onchange();
+    $("closeMove").onclick=()=>{if(!pending)dlg.close();};
+    form.onsubmit=async e=>{
+      e.preventDefault();
+      if(pending)return;
+      $("applyMove").disabled=true;
+      try{if(await commitPos(operation())||state.rev!==rev||uncertain)dlg.close();}
+      finally{$("applyMove").disabled=false;}
+    };
+    dlg.showModal();
   }
 
   $("stockSearch")?.addEventListener("input", renderStockList);
@@ -6667,6 +6942,8 @@ async function stopScanner() {
     const payload = {
       app: "Perfume POS Stock & Bills",
       exportedAt: new Date().toISOString(),
+      source:live?"LIVE":"local",
+      log:state.log,
       stock: getStockMap(),
       bills: getBills()
     };
@@ -6687,8 +6964,19 @@ async function stopScanner() {
     if (!f) return;
     try {
       const data = JSON.parse(await f.text());
-      if (data.stock) saveStockMap({ ...getStockMap(), ...data.stock });
-      if (Array.isArray(data.bills)) saveBills(data.bills);
+      if(live||pending||syncing)return alert("ဒီစက်စာရင်းမှာသာ Restore လုပ်နိုင်ပါတယ်။");
+      if(data.app!=="Perfume POS Stock & Bills"||!data.stock||!Array.isArray(data.bills))throw Error();
+      for(const [key,row] of Object.entries(data.stock)){
+        if(key!==stockKey(row.name)||!Number.isFinite(row.openMl)||row.openMl<0||!Number.isSafeInteger(row.sealedBottles)||row.sealedBottles<0)throw Error();
+      }
+      if(data.bills.some(b=>!/^bill_[a-z0-9_-]+$/i.test(b.id)||!Array.isArray(b.items)))throw Error();
+      if(!confirm("ဒီစက်ထဲက Stock နဲ့ Bill အားလုံးကို Backup နဲ့ အစားထိုးမလား။"))return;
+      const log=Array.isArray(data.log)?data.log.slice(0,300):[];
+      if(log.some(e=>!Array.isArray(e.lines)||e.lines.some(x=>![x.openMl,x.sealedBottles,x.dm,x.ds].every(Number.isFinite))))throw Error();
+      const restored={stock:data.stock,bills:data.bills.slice(0,500),log,rev:state.rev+1};
+      localStorage.setItem(LOCAL_POS,JSON.stringify(restored));
+      state=restored;
+      clearPosDetails();
       renderStockList();
       renderBillHistory();
       renderBillPerfumePicker();
@@ -6698,23 +6986,6 @@ async function stopScanner() {
 
   // 9. Bill History & Cancel/Restore Stock
   let editingBillId = null;
-
-  function applyBillStockDelta(items, sign) {
-    // sign = +1 (restore/add back to stock), sign = -1 (deduct from stock)
-    (items || []).forEach(it => {
-      const st = getItemStock(it.name, it.mlEach);
-      const q = Number(it.qty) || 0;
-      if (!q) return;
-      if (it.isFull) {
-        const nextSealed = it.isFull ? Math.max(0, st.sealedBottles + sign * q) : st.sealedBottles;
-        setItemStock(it.name, { sealedBottles: nextSealed });
-      } else {
-        const ml = (Number(it.mlEach) || 0) * q;
-        const nextOpen = Math.max(0, Number((st.openMl + sign * ml).toFixed(2)));
-        setItemStock(it.name, { openMl: nextOpen });
-      }
-    });
-  }
 
   function syncCreditForBill(bill) {
     if (typeof getCredits !== "function" || typeof setCredits !== "function") return;
@@ -6772,6 +7043,7 @@ async function stopScanner() {
     const b = getBills().find(x => x.id === billId);
     if (!b || b.status === "cancelled") return;
 
+    panel.innerHTML="";
     editingBillId = b.id;
     const draftItems = (b.items || []).map(x => ({ ...x }));
     const catalog = getPerfumeCatalog();
@@ -6785,6 +7057,8 @@ async function stopScanner() {
     }
 
     function paintEditor() {
+      const keptFields=["editBillCustomer","editBillDate","editBillPayment","editBillNote"]
+        .map(id=>[id,$(id)?.value]);
       const deliCur = panel.querySelector("#editBillDeli")?.value ?? (b.deli || 0);
       const discCur = panel.querySelector("#editBillDisc")?.value ?? (b.disc || 0);
       const t = calcDraftTotals(deliCur, discCur);
@@ -6868,6 +7142,7 @@ async function stopScanner() {
         </div>
       </div>`;
 
+      for(const [id,value] of keptFields)if(value!==undefined)$(id).value=value;
       panel.querySelectorAll("[data-eb-qty]").forEach(inp => {
         inp.addEventListener("input", () => {
           const i = Number(inp.dataset.ebQty);
@@ -6924,7 +7199,7 @@ async function stopScanner() {
         panel.innerHTML = "";
       });
 
-      panel.querySelector("#saveEditedBillBtn")?.addEventListener("click", () => {
+      panel.querySelector("#saveEditedBillBtn")?.addEventListener("click", async () => {
         if (!draftItems.length) {
           alert("Bill ထဲ Item အနည်းဆုံး ၁ ခု ရှိရပါမည်။");
           return;
@@ -6938,10 +7213,6 @@ async function stopScanner() {
         const nextDisc = Math.max(0, Number(panel.querySelector("#editBillDisc")?.value) || 0);
         const nextTotals = calcDraftTotals(nextDeli, nextDisc);
 
-        // 1) Restore old stock, 2) Deduct new stock
-        applyBillStockDelta(oldBill.items, +1);
-        applyBillStockDelta(draftItems, -1);
-
         const updatedBill = {
           ...oldBill,
           customer: (panel.querySelector("#editBillCustomer")?.value || "").trim() || "Walk-in",
@@ -6953,9 +7224,8 @@ async function stopScanner() {
           updatedAt: new Date().toISOString()
         };
 
-        bills[targetIdx] = updatedBill;
-        saveBills(bills);
-        syncCreditForBill(updatedBill);
+        if(!await commitPos({id:newId(),rev:state.rev,kind:"edit",bill:updatedBill,version:b.version||1}))return;
+        updatePosCredit(updatedBill);
 
         if (lastIssuedBill && lastIssuedBill.id === updatedBill.id) {
           lastIssuedBill = updatedBill;
@@ -7012,7 +7282,7 @@ async function stopScanner() {
           </div>
         </div>
         <div class="credit-meta">
-          <span>Date: ${formatDate(b.date)}</span>
+          <span>Date: ${escapeHtml(formatDate(b.date))}</span>
           <span>Channel: ${b.channel === "consignment" ? "Consignment" : "Direct"}</span>
         </div>
         <div class="credit-actions">
@@ -7047,15 +7317,13 @@ async function stopScanner() {
     });
 
     root.querySelectorAll("[data-cancel-bill]").forEach(btn => {
-      btn.addEventListener("click", () => {
-        const bills = getBills();
-        const b = bills.find(x => x.id === btn.dataset.cancelBill);
+      btn.addEventListener("click", async () => {
+        const b = getBills().find(x => x.id === btn.dataset.cancelBill);
         if (!b || b.status === "cancelled") return;
-        if (!confirm(`${b.billNo} ကို Cancel လုပ်ပြီး ရောင်းထားတဲ့ ml တွေကို Stock ထဲ ပြန်ပေါင်းထည့်မလား?`)) return;
-        applyBillStockDelta(b.items, +1);
-        b.status = "cancelled";
-        saveBills(bills);
-        syncCreditForBill(b);
+        if (!confirm(b.billNo+" ကို Cancel လုပ်ပြီး Stock ပြန်ထည့်မလား။"))return;
+        if(!await commitPos({id:newId(),rev:state.rev,kind:"cancel",bill:{id:b.id},version:b.version||1}))return;
+        updatePosCredit({...b,status:"cancelled"});
+        if(lastIssuedBill?.id===b.id){lastIssuedBill=null;$("billReceiptBox").classList.add("hidden");}
         if (editingBillId === b.id) {
           editingBillId = null;
           $("billEditPanel")?.classList.add("hidden");
@@ -7068,6 +7336,7 @@ async function stopScanner() {
     });
   }
 
+  initInventory();
   renderBillCart();
 })();
 </script>
