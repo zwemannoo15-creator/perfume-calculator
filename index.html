@@ -4876,7 +4876,8 @@ window.deleteCredit = deleteCredit;
 
   menuButton.type = "button";
   menuButton.className = "primary-btn";
-  menuButton.textContent = "📷 Market QR System";
+  menuButton.id = "marketQRMenuBtn";
+  menuButton.textContent = "Market QR System";
   menuButton.style.width = "100%";
   menuButton.style.marginTop = "10px";
 
@@ -5999,7 +6000,7 @@ function recordInventory_(state,entry) {
   if (segBar) {
     segBar.insertAdjacentHTML(
       "beforeend",
-      `<button class="seg" data-mode="posbill" style="background:#fef3c7;color:#92400e">🧾 Bill & Stock</button>`
+      `<button class="seg" data-mode="posbill">Bill &amp; Stock</button>`
     );
   }
 
@@ -6013,9 +6014,9 @@ function recordInventory_(state,entry) {
         <p>ရောင်းသလောက် ml အတိအကျ Stock နုတ်ပေးပြီး Receipt ပုံ / စာ / PDF ထုတ်နိုင်ပါသည်။</p>
       </div>
       <div style="display:flex;gap:6px;flex-wrap:wrap">
-        <button type="button" id="posTabBillBtn" class="primary-btn">🧾 Bill ဖွင့်မည်</button>
-        <button type="button" id="posTabStockBtn" class="secondary">📦 Stock စာရင်း</button>
-        <button type="button" id="posTabHistoryBtn" class="secondary">📜 Bill မှတ်တမ်း</button>
+        <button type="button" id="posTabBillBtn" class="primary-btn">Bill ဖွင့်မည်</button>
+        <button type="button" id="posTabStockBtn" class="secondary">Stock စာရင်း</button>
+        <button type="button" id="posTabHistoryBtn" class="secondary">Bill မှတ်တမ်း</button>
       </div>
     </div>
 
@@ -7564,6 +7565,8 @@ function recordInventory_(state,entry) {
   calculate();
 })();
 </script>
+<!-- Keep the unused receipt template out of the app layout and its button styles. -->
+<script type="text/plain" id="receiptTemplateDraft">
 const SHOP_NAME = "PERFUME SHOP";
   const RECEIPT_LOGO_URL = ""; // ဥပမာ "./logo.png" သို့မဟုတ် Logo ပုံ URL ထည့်ပါ
 
@@ -7853,7 +7856,7 @@ const SHOP_NAME = "PERFUME SHOP";
       renderCanvas(null);
     }
   }
-  <!-- Paste immediately before the LAST closing body tag -->
+</script>
 <style>
 :root{--text:#103d32;--muted:#586d63;--border:#ded7c5;--card:#fffef9}
 html,body{background:linear-gradient(125deg,#faf7ee,#eeebde) fixed!important;color:#133d33}
@@ -7865,13 +7868,8 @@ html,body{background:linear-gradient(125deg,#faf7ee,#eeebde) fixed!important;col
 .hero .sub,.module-card>.section-head{display:none}
 .card{background:#fffef9;border:1px solid #ded5be;box-shadow:0 6px 22px #17392d0b}
 .module-card{background:#072f26;padding:8px;border-radius:0 0 18px 18px;border:0}
-.module-card .segmented.seven{display:flex;flex-wrap:wrap;background:transparent;gap:5px}
-.module-card button.seg{flex:1 0 auto;background:transparent!important;color:#f7f0db!important}
-.module-card button.seg:is(.active,:hover),.primary-btn,.quick-sizes button.active{background:linear-gradient(120deg,#f8e4a9,#d7ae5b)!important;color:#102f25!important;border-color:#cda554}
 .section-head h2{border-left:3px solid #b68c39;padding-left:11px;color:#083e30}
 .app-shell input:focus,.app-shell select:focus{outline:2px solid #aa8948;outline-offset:1px}
-.app-shell button{transition:filter .18s,transform .18s}
-.app-shell button:active{transform:translateY(1px)}
 .secondary,.quick-sizes button{background:#fffdf6;border-color:#cdbb95;color:#113f32}
 .price-hero{border-radius:20px;padding:21px;text-align:center}
 .price-hero small,.price-hero span{color:#f9f2d9}
@@ -7883,7 +7881,134 @@ html,body{background:linear-gradient(125deg,#faf7ee,#eeebde) fixed!important;col
 #bipAdmin img{height:145px}
 #bipAdmin button{margin:6px 3px}
 #bipAdmin output{display:block;font-size:14px;line-height:1.7}
-@media(max-width:600px){.module-card button.seg{flex-basis:30%;font-size:12px;padding:9px 4px}.hero{padding:17px}.card:not(.module-card){padding:13px}.app-shell{padding:10px}}
+@media(max-width:600px){.hero{padding:17px}.card:not(.module-card){padding:13px}.app-shell{padding:10px}}
+/* Raised buttons. The edge height and highlights change together on press. */
+.app-shell button {
+  --face:linear-gradient(#fffefb,#faf4e7 53%,#eee3cc);
+  --lip:#bba47b;
+  --ink:#173e32;
+  --rim:#cebb96;
+  --height:2px;
+  --glint:#fff;
+  --inset:rgba(255,255,255,.68);
+  --shade:rgba(76,53,17,.17);
+  --label-shadow:0 1px #fff9ec;
+  appearance:none;
+  background:var(--face)!important;
+  border:1px solid var(--rim)!important;
+  border-radius:11px;
+  color:var(--ink)!important;
+  text-shadow:var(--label-shadow);
+  box-shadow:inset 0 1px 0 var(--glint),inset 0 0 0 1px var(--inset),inset 0 -2px 4px #4429000c,
+             0 var(--height) 0 var(--lip),0 calc(var(--height) + 3px) 7px -2px var(--shade);
+  line-height:1.55;
+  font-weight:700;
+  transition:transform .14s ease,box-shadow .14s ease,filter .14s ease;
+  -webkit-tap-highlight-color:transparent;
+  touch-action:manipulation;
+}
+.app-shell button:where(.primary-btn,button.credit-add,button.mark-paid,button#adminLogin30,
+    button#loadSelectedBtn,button#loadLeftoverSelectedBtn,button[onclick="saveSharedLeftoverMargin()"],
+    .quick-sizes button.active,button.credit-filter.active,.module-card button.seg){
+  --face:linear-gradient(112deg,#fff1c00d 8%,#fff6ce15 27%,transparent 46%),
+    linear-gradient(#226553,#104d3d 48%,#0a3d31 78%,#124a3a);
+  --rim:#34604a;--lip:#04281f;--ink:#fffae9;
+  --glint:#c9edcf6e;--inset:#fff9cb24;--shade:#072c2052;
+  --label-shadow:0 1px 2px #031d18;
+}
+.app-shell :is(button.seg.active,.module-card>button.primary-btn,button#billIssueBtn,button#adminSaveBtn,button#applyMove){
+  --face:linear-gradient(115deg,#d99b3221 3%,#ffffef63 27%,transparent 47%,#fff9cc57 76%,transparent 93%),
+    linear-gradient(#fbe2a4,#eec375 48%,#deb05c 77%,#edc87a);
+  --ink:#263421;--lip:#916422;--rim:#c39544;--glint:#fffadc;--inset:#fff6c07d;
+  --label-shadow:0 1px 0 #fff8cc9e;--shade:#67400b52;
+}
+.app-shell :is(button.danger-text,button.delete-credit,button[data-cancel-bill],button#adminDeleteBtn,button#stopMarketQR){
+  --face:linear-gradient(#fffaf6,#f5e2dc);--lip:#c19389;--rim:#daad9f;--ink:#912f27;
+}
+.app-shell .module-card{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px 11px;
+  padding:14px 15px 18px;background:linear-gradient(160deg,#0a382c,#031e19);
+  box-shadow:inset 0 -1px 0 #a88648,0 6px 16px #072c221a;
+}
+.app-shell .module-card .segmented.seven {
+  display:grid;grid-template-columns:repeat(8,minmax(0,1fr));grid-column:1/-1;
+  gap:10px;padding:0;background:transparent;
+}
+.app-shell .module-card button {
+  --height:3px;--shade:#0009;
+  display:flex;align-items:center;justify-content:center;gap:9px;
+  margin:0!important;min-width:0;letter-spacing:.01em;font-size:13px;
+}
+.app-shell .module-card button.seg {
+  position:relative;flex-direction:column;gap:6px;
+  padding:12px 3px 10px;font-size:12.5px;min-height:76px;border-radius:13px;
+}
+.app-shell .module-card button.seg:not(.active){
+  --rim:#907f54;--ink:#fff3d3;--lip:#001912;
+  --face:radial-gradient(ellipse at top,#ffffff10,transparent 75%),linear-gradient(#235547,#0b3d32 54%,#082f26 90%,#103f31);
+}
+.app-shell .module-card button.seg::after{
+  content:"";position:absolute;inset:3px;border:1px solid #ffe4a624;border-radius:9px;pointer-events:none;
+}
+.app-shell .module-card button.seg.active::after{border-color:#80521b66}
+.app-shell .module-card>button.primary-btn{padding:11px 8px;border-radius:11px}
+.app-shell .module-card button::before,.app-shell :is(#posTabBillBtn,#posTabStockBtn,#posTabHistoryBtn)::before{
+  content:"";display:inline-block;flex:0 0 auto;vertical-align:middle;
+  width:1.35em;height:1.35em;background:currentColor;
+  -webkit-mask:var(--symbol) center/contain no-repeat;
+  mask:var(--symbol) center/contain no-repeat;
+}
+.app-shell .module-card button.seg::before{width:24px;height:24px}
+.app-shell .module-card button.seg:not(.active)::before{background:linear-gradient(#fff3c9,#edc576)}
+.app-shell :is(#posTabBillBtn,#posTabStockBtn,#posTabHistoryBtn)::before{margin-inline-end:6px;vertical-align:-.29em}
+.app-shell #adminLogin30{font-size:13px;padding:10px 16px}
+.app-shell :is(.quick-sizes,.credit-filters){gap:9px;row-gap:11px}
+.app-shell .quick-sizes button{min-height:37px;font-variant-numeric:tabular-nums}
+.app-shell .module-card button:focus-visible,.app-shell button:focus-visible{
+  outline:3px solid #c68e37;outline-offset:4px
+}
+@media(hover:hover){
+  .app-shell button:not(:disabled):hover{filter:brightness(1.065);transform:translateY(-1px)}
+}
+.app-shell button:not(:disabled):active{
+  transform:translateY(var(--height));filter:brightness(.96);
+  box-shadow:inset 0 2px 5px #301f0247,inset 0 0 0 1px var(--inset),0 1px 0 var(--glint);
+}
+.app-shell button:disabled{cursor:not-allowed;opacity:.58;box-shadow:inset 0 1px 3px #38290f26;filter:saturate(.45)}
+@media(max-width:935px){
+  .app-shell .module-card .segmented.seven{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+@media(max-width:600px){
+    body{padding-inline:0;padding-top:4px}
+  .app-shell .module-card{padding:10px 9px 14px;gap:11px 7px}
+  .app-shell .module-card .segmented.seven{gap:10px 6px;grid-template-columns:1.15fr .86fr .94fr 1.05fr}
+  .app-shell .module-card button.seg{font-size:clamp(10px,2.85vw,12px);gap:4px;letter-spacing:0;min-height:66px;padding:9px 1px}
+  .app-shell .module-card button.seg::before{width:21px;height:21px}
+  .app-shell .module-card>button.primary-btn{font-size:clamp(11px,3vw,12px);gap:5px;line-height:1.35;padding:10px 4px;min-height:44px}
+  .app-shell :is(#posTabBillBtn,#posTabStockBtn,#posTabHistoryBtn)::before{display:block;margin:0 auto 4px}
+  .app-shell .quick-sizes button{min-height:41px}
+}
+@media(min-width:356px) and (max-width:425px){.app-shell .module-card>button.primary-btn{flex-direction:column;gap:4px;padding:8px 2px}}
+@media(max-width:355px){
+  .app-shell .module-card .segmented.seven{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .app-shell .module-card button.seg{flex-direction:row;gap:6px;min-height:44px;font-size:11px}
+  .app-shell .module-card>button.primary-btn{flex-direction:column}
+}
+@media(prefers-reduced-motion:reduce){.app-shell button{transition:none}}
+@media(forced-colors:active){.app-shell button.active{outline:2px solid Highlight}}
+.app-shell button[data-mode="consignment"]{--symbol:url('data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"%3E%3Cpath d="M3 10v10h18V10M2 8l2-5h16l2 5a2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0ZM9 20v-6h6v6"/%3E%3C/svg%3E')}
+.app-shell button[data-mode="direct"]{--symbol:url('data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"%3E%3Cpath d="M3 3h9l9 9a2 2 0 0 1 0 3l-6 6a2 2 0 0 1-3 0l-9-9Z M9 7.5a1.5 1.5 0 1 0-3 0 1.5 1.5 0 0 0 3 0Z M12 16l4-4"/%3E%3C/svg%3E')}
+.app-shell button[data-mode="fullsize"]{--symbol:url('data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"%3E%3Cpath d="M8 2h8v4H8z M10 6v3m4-3v3 M8 9h8a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3v-7a3 3 0 0 1 3-3Z M12 12l3 3-3 3-3-3z"/%3E%3C/svg%3E')}
+.app-shell button[data-mode="leftover"]{--symbol:url('data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"%3E%3Cpath d="M12 2C9 7 5 11 5 15a7 7 0 0 0 14 0c0-4-4-8-7-13Z M5.5 14q3-2 6.5 0t6.5 0 M9 17l1 1"/%3E%3C/svg%3E')}
+.app-shell button[data-mode="bundle"]{--symbol:url('data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"%3E%3Cpath d="M3 10v11h18V10M2 6.5h20V11H2zM12 7v14M12 6q-1-5-5-4C4 3 6 7 12 6q1-5 5-4C20 3 18 7 12 6Z"/%3E%3C/svg%3E')}
+.app-shell button[data-mode="credit"]{--symbol:url('data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"%3E%3Cpath d="M5 4h14a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3Z M2 9h20 M6 15h4 M16 15h2"/%3E%3C/svg%3E')}
+.app-shell button[data-mode="admin"]{--symbol:url('data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"%3E%3Cpath d="M12 2l8 3v6c0 5-3 8-8 11-5-3-8-6-8-11V5Z M9 11l2 2 4-4"/%3E%3C/svg%3E')}
+.app-shell button[data-mode="posbill"]{--symbol:url('data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"%3E%3Cpath d="M5 2l3 2 4-2 4 2 3-2v20l-3-2-4 2-4-2-3 2z M9 8h6M9 12h6M9 16h3"/%3E%3C/svg%3E')}
+.app-shell button#popupMarketPriceBtn{--symbol:url('data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"%3E%3Cpath d="M4 4h16v16H4z M8 9h.3M12 9h4 M8 15h.3M12 15h4"/%3E%3C/svg%3E')}
+.app-shell button#marketQRMenuBtn{--symbol:url('data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"%3E%3Cpath d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3z M21 14v4 M15 21h6"/%3E%3C/svg%3E')}
+.app-shell button#posTabBillBtn{--symbol:url('data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"%3E%3Cpath d="M5 2h14v20l-4-2-3 2-3-2-4 2z M12 7v8M8 11h8"/%3E%3C/svg%3E')}
+.app-shell button#posTabStockBtn{--symbol:url('data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"%3E%3Cpath d="M12 2l9 5v10l-9 5-9-5V7Z M3 7l9 5 9-5 M12 12v10 M7.5 4.5l9 5"/%3E%3C/svg%3E')}
+.app-shell button#posTabHistoryBtn{--symbol:url('data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"%3E%3Cpath d="M3 11a9 9 0 1 1 2 7 M3 5v6h6 M12 7v5l4 2"/%3E%3C/svg%3E')}
 </style>
 <script>
 (()=>{
