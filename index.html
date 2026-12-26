@@ -739,50 +739,94 @@ small[id^="bundleCost"],
   <!-- ADMIN MODULE -->
   <section id="adminModule" class="card hidden">
     <div class="section-head">
-      <div>
-        <p class="eyebrow">ADMIN LIVE DATABASE</p>
-        <h2>Perfume Edit / Add / Delete & Bulk Category Update</h2>
-        <p>Google Sheet ကိုသွားစရာမလိုပါ။ ဒီနေရာကနေ Save လုပ်တာနဲ့ ဖုန်း/PC အားလုံးမှာ LIVE ပြောင်းမယ်။</p>
-      </div>
+      <h2>Admin</h2>
       <div style="display:flex;gap:7px;align-items:center;flex-wrap:wrap;justify-content:flex-end">
         <span id="adminSyncState" class="sync-pill">SYNCING</span>
         <span id="adminLiveBadge" class="live-badge offline">CONNECTING</span>
       </div>
     </div>
+    <div id="adminTabs" role="tablist" aria-label="Admin tools">
+      <button type="button" id="adminPerfumeTab" role="tab" aria-controls="adminEditor" aria-selected="true" tabindex="0" class="primary-btn">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M8 3h8v4H8z M10 7v3m4-3v3 M8 10h8a3 3 0 0 1 3 3v6a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-6a3 3 0 0 1 3-3Z M12 13l2.5 2.5L12 18l-2.5-2.5Z"/></svg>Perfume
+      </button>
+      <button type="button" id="adminPhotosTab" role="tab" aria-controls="adminPhotos" aria-selected="false" tabindex="-1" class="secondary">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z M3 17l5-5 4 4 5-6 4 5 M10 8a1.5 1.5 0 1 1-3 0 1.5 1.5 0 1 1 3 0"/></svg>Photos
+      </button>
+      <button type="button" id="adminBulkTab" role="tab" aria-controls="adminBulk" aria-selected="false" tabindex="-1" class="secondary">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 7l10-5 10 5-10 5Z M2 12l10 5 10-5 M2 17l10 5 10-5"/></svg>Bulk Edit
+      </button>
+      <button type="button" id="adminSettingsTab" role="tab" aria-controls="adminSettings" aria-selected="false" tabindex="-1" class="secondary">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6h4m4 0h10M3 12h11m4 0h3M3 18h6m4 0h8 M11 6a2 2 0 1 1-4 0 2 2 0 1 1 4 0M18 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0M13 18a2 2 0 1 1-4 0 2 2 0 1 1 4 0"/></svg>Settings
+      </button>
+    </div>
 
     <div id="adminLoginPanel">
-      <div class="admin-login-row admin-password-row">
-        <label>
-          <span>Admin Password</span>
-          <input id="adminPassword" type="password" autocomplete="current-password" placeholder="Admin password ထည့်ပါ" />
-        </label>
-        <button id="adminForgetBtn" class="secondary" type="button">Logout / ရှင်းမယ်</button>
-      </div>
-      <button type="button" id="adminLogin30" style="margin-top:10px">ဒီစက်မှာ ရက် ၃၀ မှတ်ထားမယ်</button>
+      <input id="adminPassword" type="password" aria-label="Admin Password" autocomplete="current-password" placeholder="Admin password ထည့်ပါ" />
+      <button type="button" id="adminLogin30">ရက် ၃၀ မှတ်ထားမယ်</button>
+      <button id="adminForgetBtn" class="secondary" type="button">Logout / ရှင်းမယ်</button>
       <p id="adminAuthHint" role="status" class="admin-msg">ကိုယ်ပိုင်စက်မှာသာ မှတ်ထားပါ။ ခဏသုံးရင် Password ထည့်ပြီး တိုက်ရိုက် Save လုပ်နိုင်ပါတယ်။</p>
     </div>
 
-    <!-- Admin Default Bottle Price Setting -->
-    <div class="bottle-default-box" style="margin-top:16px">
-      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap">
-        <div>
-          <p class="eyebrow" style="color:#92400e">DEFAULT BOTTLE + PACK SETTING</p>
-          <h3 style="margin:0;font-size:16px">ပုလင်းခွံ + Pack Default ဈေးနှုန်းများ (2ml / 5ml / 10ml / 30ml နှင့် အခြားဆိုဒ်များ)</h3>
-          <p style="margin:4px 0 0;font-size:12px;color:var(--muted)">ဒီနေရာမှာ ပြင်လိုက်တဲ့ ပုလင်းဈေးက တစ်ခါတည်း Default ဖြစ်သွားပြီး Consignment, Direct, All Decant Prices နဲ့ Bundle Set အားလုံးမှာ အလိုအလျောက် သက်ရောက်ပါမယ်။</p>
-        </div>
-        <button id="adminResetBottleDefaultsBtn" type="button" class="secondary" style="padding:6px 10px;font-size:12px">မူလ Default ပြန်ထားမည်</button>
+    <div id="adminPicker">
+      <div class="saved-search-wrap">
+        <input id="adminSearch" aria-label="Find perfume" type="search" placeholder="Perfume name ရိုက်ရှာပါ..." autocomplete="off" />
       </div>
-      <div id="adminBottleDefaultGrid" class="bottle-default-grid"></div>
+      <div class="saved-picker-row admin-picker-row">
+        <select id="adminSelect" aria-label="Admin perfume select"></select>
+        <button id="adminLoadBtn" class="secondary" type="button">Load</button>
+        <button id="adminNewBtn" class="secondary" type="button">+ New</button>
+      </div>
+    </div>
+    <div id="adminEditor" role="tabpanel" aria-labelledby="adminPerfumeTab">
+      <div class="grid admin-grid" style="margin-top:14px">
+        <label><span>Perfume Name</span><input id="adminName" type="text" placeholder="e.g. New Perfume" /></label>
+        <label><span>Category</span>
+          <select id="adminCategory">
+            <option value="">— Select —</option>
+            <option value="UAE">UAE</option>
+            <option value="DESIGNER">DESIGNER</option>
+            <option value="NICHE">NICHE</option>
+          </select>
+        </label>
+        <label><span>Mode</span>
+          <select id="adminMode">
+            <option value="consignment">Consignment</option>
+            <option value="direct">Direct</option>
+            <option value="fullsize">Full Size</option>
+          </select>
+        </label>
+        <label><span>Full Bottle Cost (Ks)</span><input id="adminFullPrice" type="number" min="0" step="1000" /></label>
+        <label id="adminBottleMlField" class="admin-decant-field"><span>Bottle Size (ml)</span><input id="adminBottleMl" type="number" min="1" step="1" value="100" /></label>
+        <label id="adminWastageField" class="admin-decant-field"><span>Wastage (%)</span><input id="adminWastage" type="number" min="0" max="99" step="0.5" value="5" /></label>
+        <label id="adminPackCostField" class="admin-decant-field hidden"><span>Decant Bottle + Pack (Ks)</span><input id="adminPackCost" type="number" min="0" step="50" value="3600" /></label>
+        <label id="adminConsignmentField" class="admin-consignment-field"><span>Consignment Fee (%)</span><input id="adminConsignment" type="number" min="0" max="99" step="0.5" value="15" /></label>
+        <label id="adminTargetMarginField" class="admin-consignment-field"><span>Target Net Margin (%)</span>
+          <input id="adminTargetMargin" type="number" min="0" max="99" step="0.5" value="20" />
+          <small id="adminMarginHint" style="color:var(--muted);font-size:11px">Admin မှာ တိုက်ရိုက်ပြင်နိုင်ပါတယ်။</small>
+        </label>
+        <label id="adminDirectMarkupField" class="admin-direct-field"><span>Direct Margin (%)</span>
+          <input id="adminDirectMarkup" type="number" min="0" max="100" step="0.5" value="15" />
+          <small id="adminDirectMarginHint" style="color:var(--muted);font-size:11px">Admin မှာ တိုက်ရိုက်ပြင်နိုင်ပါတယ်။</small>
+        </label>
+        <label id="adminFullSizeMarkupField" class="admin-fullsize-field"><span>Full Size Margin (%) — Save per perfume</span>
+          <input id="adminFullSizeMarkup" type="number" min="0" max="100" step="0.5" value="15" />
+          <small style="color:var(--muted);font-size:11px">Admin မှာ တိုက်ရိုက်ပြင်နိုင်ပါတယ်။</small>
+        </label>
+        <label id="adminRoundToField" class="admin-decant-field"><span>Decant Round Up To (Ks)</span><input id="adminRoundTo" type="number" min="1" step="100" value="1000" /></label>
+      </div>
+      <div class="admin-editor-actions">
+        <button id="adminRefreshBtn" class="secondary" type="button">Refresh LIVE</button>
+        <button id="adminDeleteBtn" class="secondary" type="button" style="color:#b91c1c">Delete LIVE</button>
+        <button id="adminSaveBtn" class="primary-btn" type="button">Save LIVE</button>
+      </div>
+      <p id="adminMsg" class="admin-msg" aria-live="polite"></p>
     </div>
 
-    <!-- BULK CATEGORY PRICE & MARGIN UPDATE -->
-    <div class="bulk-box">
+    <div id="adminPhotos" role="tabpanel" aria-labelledby="adminPhotosTab" hidden></div>
+
+    <div id="adminBulk" class="bulk-box" role="tabpanel" aria-labelledby="adminBulkTab" hidden>
       <div class="bulk-box-head">
-        <div>
-          <p class="eyebrow" style="color:#92400e">BULK CATEGORY UPDATE</p>
-          <h3>Category အလိုက် တစ်ပြိုင်နက် ဈေးနှုန်း / Margin ပြင်ရန်</h3>
-          <p>Category တစ်ခုလုံးရဲ့ Full Bottle Cost သို့မဟုတ် Margin တွေကို တစ်ခုချင်းလိုက်ပြင်စရာမလိုဘဲ တစ်ပြိုင်နက် ပြင်နိုင်ပါတယ်။</p>
-        </div>
+        <h3>Category အလိုက် ဈေးနှုန်းနဲ့ Margin ပြင်ရန်</h3>
       </div>
       <div class="grid bulk-grid">
         <label>
@@ -859,61 +903,24 @@ small[id^="bundleCost"],
       <p id="bulkMsg" class="admin-msg" aria-live="polite"></p>
     </div>
 
-    <div class="bulk-divider">
-      <h3 style="margin:0 0 10px;font-size:16px">Perfume တစ်ခုချင်းစီ ပြင်ရန် / အသစ်ထည့်ရန်</h3>
-    </div>
-
-    <div id="adminEditor">
-      <div class="saved-search-wrap">
-        <input id="adminSearch" type="search" placeholder="Perfume name ရိုက်ရှာပါ..." autocomplete="off" />
-      </div>
-      <div class="saved-picker-row admin-picker-row">
-        <select id="adminSelect" aria-label="Admin perfume select"></select>
-        <button id="adminLoadBtn" class="secondary" type="button">Load</button>
-        <button id="adminNewBtn" class="secondary" type="button">+ New</button>
-      </div>
-      <div class="grid admin-grid" style="margin-top:14px">
-        <label><span>Perfume Name</span><input id="adminName" type="text" placeholder="e.g. New Perfume" /></label>
-        <label><span>Category</span>
-          <select id="adminCategory">
-            <option value="">— Select —</option>
-            <option value="UAE">UAE</option>
-            <option value="DESIGNER">DESIGNER</option>
-            <option value="NICHE">NICHE</option>
-          </select>
-        </label>
-        <label><span>Mode</span>
-          <select id="adminMode">
-            <option value="consignment">Consignment</option>
-            <option value="direct">Direct</option>
-            <option value="fullsize">Full Size</option>
-          </select>
-        </label>
-        <label><span>Full Bottle Cost (Ks)</span><input id="adminFullPrice" type="number" min="0" step="1000" /></label>
-        <label id="adminBottleMlField" class="admin-decant-field"><span>Bottle Size (ml)</span><input id="adminBottleMl" type="number" min="1" step="1" value="100" /></label>
-        <label id="adminWastageField" class="admin-decant-field"><span>Wastage (%)</span><input id="adminWastage" type="number" min="0" max="99" step="0.5" value="5" /></label>
-        <label id="adminPackCostField" class="admin-decant-field hidden"><span>Decant Bottle + Pack (Ks)</span><input id="adminPackCost" type="number" min="0" step="50" value="3600" /></label>
-        <label id="adminConsignmentField" class="admin-consignment-field"><span>Consignment Fee (%)</span><input id="adminConsignment" type="number" min="0" max="99" step="0.5" value="15" /></label>
-        <label id="adminTargetMarginField" class="admin-consignment-field"><span>Target Net Margin (%)</span>
-          <input id="adminTargetMargin" type="number" min="0" max="99" step="0.5" value="20" />
-          <small id="adminMarginHint" style="color:var(--muted);font-size:11px">Admin မှာ တိုက်ရိုက်ပြင်နိုင်ပါတယ်။</small>
-        </label>
-        <label id="adminDirectMarkupField" class="admin-direct-field"><span>Direct Margin (%)</span>
-          <input id="adminDirectMarkup" type="number" min="0" max="100" step="0.5" value="15" />
-          <small id="adminDirectMarginHint" style="color:var(--muted);font-size:11px">Admin မှာ တိုက်ရိုက်ပြင်နိုင်ပါတယ်။</small>
-        </label>
-        <label id="adminFullSizeMarkupField" class="admin-fullsize-field"><span>Full Size Margin (%) — Save per perfume</span>
-          <input id="adminFullSizeMarkup" type="number" min="0" max="100" step="0.5" value="15" />
-          <small style="color:var(--muted);font-size:11px">Admin မှာ တိုက်ရိုက်ပြင်နိုင်ပါတယ်။</small>
-        </label>
-        <label id="adminRoundToField" class="admin-decant-field"><span>Decant Round Up To (Ks)</span><input id="adminRoundTo" type="number" min="1" step="100" value="1000" /></label>
-      </div>
-      <div class="admin-editor-actions">
-        <button id="adminRefreshBtn" class="secondary" type="button">Refresh LIVE</button>
-        <button id="adminDeleteBtn" class="secondary" type="button" style="color:#b91c1c">Delete LIVE</button>
-        <button id="adminSaveBtn" class="primary-btn" type="button">Save LIVE</button>
-      </div>
-      <p id="adminMsg" class="admin-msg" aria-live="polite"></p>
+    <div id="adminSettings" role="tabpanel" aria-labelledby="adminSettingsTab" hidden>
+      <p>ဒီစက်မှာ သုံးမယ့် မူလဈေးနှုန်းနဲ့ Margin တွေကို သတ်မှတ်ပါ။</p>
+      <details name="adminDefaults">
+        <summary>Bottle + Pack <small>ပုလင်းခွံနဲ့ ထုပ်ပိုးခ</small></summary>
+        <div class="bottle-default-box">
+          <p>Consignment၊ Direct၊ All Decant Prices နဲ့ Bundle Set အတွက် ပုလင်းဆိုဒ်အလိုက် သတ်မှတ်ပါ။ ပြင်လိုက်တာနဲ့ သိမ်းပါတယ်။</p>
+          <div id="adminBottleDefaultGrid" class="bottle-default-grid"></div>
+          <div class="admin-editor-actions">
+            <button id="adminResetBottleDefaultsBtn" type="button" class="secondary">Reset Defaults</button>
+          </div>
+        </div>
+      </details>
+      <details name="adminDefaults" id="adminDirectDefaults">
+        <summary>Direct &amp; Full Size <small>Default Margin</small></summary>
+      </details>
+      <details name="adminDefaults" id="adminConsignDefaults">
+        <summary>Consignment <small>Target Net Margin</small></summary>
+      </details>
     </div>
   </section>
 
@@ -1474,6 +1481,7 @@ document.querySelectorAll(".seg").forEach(btn => btn.addEventListener("click", (
     return;
   }
   if (isAdmin) {
+    selectAdminTab($("adminPerfumeTab"));
     renderAdminPicker();
     renderBulkCategoryUI();
     renderAllBottleDefaultGrids();
@@ -2753,6 +2761,34 @@ function selectedAdminName() {
   return String(sel.options[sel.selectedIndex]?.dataset?.name || "");
 }
 
+// Hide inactive panels without rebuilding forms or losing unsaved edits.
+const adminTabs = [...document.querySelectorAll('#adminTabs [role="tab"]')];
+function selectAdminTab(tab) {
+  const panel = tab.getAttribute("aria-controls");
+  for (const item of adminTabs) {
+    const active = item === tab;
+    item.setAttribute("aria-selected", String(active));
+    item.tabIndex = active ? 0 : -1;
+    item.classList.toggle("primary-btn", active);
+    item.classList.toggle("secondary", !active);
+    $(item.getAttribute("aria-controls")).hidden = !active;
+  }
+  $("adminPicker").hidden = !["adminEditor", "adminPhotos"].includes(panel);
+  $("adminNewBtn").hidden = panel !== "adminEditor";
+  $("adminLoginPanel").hidden = panel === "adminSettings";
+}
+adminTabs.forEach((tab, i) => {
+  tab.addEventListener("click", () => selectAdminTab(tab));
+  tab.addEventListener("keydown", e => {
+    const n = adminTabs.length;
+    const next = {ArrowRight:(i+1)%n, ArrowLeft:(i+n-1)%n, Home:0, End:n-1}[e.key];
+    if (next === undefined) return;
+    e.preventDefault();
+    adminTabs[next].focus();
+    selectAdminTab(adminTabs[next]);
+  });
+});
+
 function renderAdminPicker() {
   const sel = $("adminSelect"), search = $("adminSearch");
   if (!sel) return;
@@ -3016,6 +3052,7 @@ function clearAdminPassword(){
 function resetAdmin(message,erase=true){
   adminRevision++;
   activeAdmin=null;
+  $("adminLoginPanel").classList.remove("signed-in");
   window.dispatchEvent(new Event("posLogout"));
   if(erase)try{localStorage.removeItem(sessionStoreKey)}catch{}
   clearAdminPassword();
@@ -3026,6 +3063,7 @@ function resetAdmin(message,erase=true){
 }
 function showAdmin(s){
   activeAdmin=s;
+  $("adminLoginPanel").classList.add("signed-in");
   clearAdminPassword();
   pwBox.disabled=true;
   login30.disabled=true;
@@ -3144,9 +3182,6 @@ if ($("adminDeleteBtn")) $("adminDeleteBtn").addEventListener("click", async () 
   }
 });
 
-try {
-  if ($("adminEditor")) $("adminEditor").classList.remove("hidden");
-} catch {}
 
 // ---------------- LIVE Google Sheet Sync ----------------
 function setLiveSheetStatus(text, ok = false) {
@@ -4094,10 +4129,6 @@ window.deleteCredit = deleteCredit;
   settingBox.className = "bottle-default-box";
 
   settingBox.innerHTML = `
-    <h3 style="margin:0 0 10px">
-      Default Margin Setting
-    </h3>
-
     <p style="font-size:12px;color:#6b7280">
       Category အလိုက် Default Margin များ ပြင်ဆင်ရန်
     </p>
@@ -4122,9 +4153,7 @@ window.deleteCredit = deleteCredit;
        class="admin-msg"></p>
   `;
 
-  $("adminBottleDefaultGrid")
-    .closest(".bottle-default-box")
-    .insertAdjacentElement("afterend", settingBox);
+  $("adminDirectDefaults").append(settingBox);
 
   function renderMarginSettings() {
     const rules = readRules();
@@ -7422,13 +7451,10 @@ function recordInventory_(state,entry) {
   }
 
   // 2. Add separate "Consignment Target Net Margin Setting" box in Admin
-  const existingSettingBox = $("autoMarginRuleGrid")?.closest(".bottle-default-box");
-  if (existingSettingBox && !document.getElementById("consignTargetRuleGrid")) {
+  if ($("adminConsignDefaults") && !document.getElementById("consignTargetRuleGrid")) {
     const consignBox = document.createElement("div");
     consignBox.className = "bottle-default-box";
-    consignBox.style.marginTop = "14px";
     consignBox.innerHTML = `
-      <h3 style="margin:0 0 6px">Consignment Target Net Margin Setting</h3>
       <p style="font-size:12px;color:#6b7280;margin:0 0 10px">Category နှင့် Full Bottle Cost Limit အလိုက် Consignment Target Net Margin (%) သတ်မှတ်ရန် (Direct / Full Size ကို မထိပါ)</p>
       <div id="consignTargetRuleGrid"></div>
       <div class="admin-editor-actions">
@@ -7437,7 +7463,7 @@ function recordInventory_(state,entry) {
       </div>
       <p id="consignTargetRuleMsg" class="admin-msg"></p>
     `;
-    existingSettingBox.insertAdjacentElement("afterend", consignBox);
+    $("adminConsignDefaults").append(consignBox);
   }
 
   function renderConsignTargetRuleSettings() {
@@ -8009,6 +8035,72 @@ html,body{background:linear-gradient(125deg,#faf7ee,#eeebde) fixed!important;col
 .app-shell button#posTabBillBtn{--symbol:url('data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"%3E%3Cpath d="M5 2h14v20l-4-2-3 2-3-2-4 2z M12 7v8M8 11h8"/%3E%3C/svg%3E')}
 .app-shell button#posTabStockBtn{--symbol:url('data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"%3E%3Cpath d="M12 2l9 5v10l-9 5-9-5V7Z M3 7l9 5 9-5 M12 12v10 M7.5 4.5l9 5"/%3E%3C/svg%3E')}
 .app-shell button#posTabHistoryBtn{--symbol:url('data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"%3E%3Cpath d="M3 11a9 9 0 1 1 2 7 M3 5v6h6 M12 7v5l4 2"/%3E%3C/svg%3E')}
+
+/* Admin navigation and focused work areas */
+#adminModule [hidden]{display:none!important}
+#adminModule .section-head{align-items:center;gap:6px}
+#adminTabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:20px}
+#adminTabs button{display:flex;align-items:center;justify-content:center;gap:8px;padding:11px 4px}
+#adminTabs svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+#adminTabs [aria-selected=true] svg{color:#f6d28a}
+#adminLoginPanel{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:9px;margin:0 0 15px;padding-bottom:13px;border-bottom:1px solid var(--border)}
+#adminLoginPanel button{margin:0;padding:9px 12px;font-size:13px}
+#adminAuthHint{grid-column:1/-1;font-size:12px;line-height:1.8;margin:0;font-weight:500}
+#adminLoginPanel.signed-in{grid-template-columns:1fr auto}
+#adminLoginPanel.signed-in :is(#adminPassword,#adminLogin30){display:none}
+#adminLoginPanel.signed-in #adminAuthHint{grid-area:1/1;color:#165842}
+#adminPicker .admin-picker-row{grid-template-columns:minmax(0,1fr) auto auto}
+#adminPicker .admin-picker-row:has(#adminNewBtn[hidden]){grid-template-columns:minmax(0,1fr) auto}
+#adminModule :is(label,input,select){min-width:0;max-width:100%}
+#adminModule .admin-editor-actions{row-gap:11px}
+#adminSettings p{color:var(--muted);font-size:13px;line-height:1.8;margin:0 0 10px}
+#adminSettings details{border:1px solid var(--border);border-radius:14px;margin:10px 0 0;background:#fffdf7}
+#adminSettings summary{cursor:pointer;list-style:none;display:grid;grid-template-columns:1fr auto auto;align-items:center;gap:0 14px;padding:16px;font-size:15px;font-weight:700;border-radius:13px;background:linear-gradient(#fffefb,#faf3df)}
+#adminSettings summary::-webkit-details-marker{display:none}
+#adminSettings summary small{font-size:12px;font-weight:500;color:var(--muted)}
+#adminSettings summary::after{content:"";height:7px;width:7px;border:solid #997033;border-width:0 2px 2px 0;transform:rotate(45deg);margin-right:3px}
+#adminSettings details[open] summary::after{transform:rotate(225deg)}
+#adminSettings details[open] summary{border-radius:13px 13px 0 0}
+#adminSettings .bottle-default-box,#adminBulk{margin:0;background:none;border:0}
+#adminBulk{padding:0}
+#adminBulk .bulk-preview-left{overflow-wrap:anywhere}
+#adminBulk input[type=checkbox]{flex-shrink:0}
+#adminPhotos #bipAdmin{margin-bottom:0;display:grid;grid-template-columns:minmax(150px,34%) repeat(3,minmax(0,1fr));gap:12px}
+#bipAdmin .bipStage{grid-row:1/4;align-self:stretch;margin:0;min-width:0;grid-template-columns:minmax(0,1fr);display:grid;place-items:center}
+#bipAdmin :is(h3,label){grid-column:2/-1;overflow-wrap:anywhere;margin:0}
+#bipAdmin h3{font-size:15px}
+#bipAdmin input{width:100%}
+#bipAdmin button{margin:0;padding-inline:4px}
+#bipAdmin input::file-selector-button{background:#fff;border:1px solid #bc995c;border-radius:8px;color:#114736;font-weight:600;padding:8px 10px;margin-right:8px;cursor:pointer}
+#bipAdmin output{grid-column:1/-1}
+#bipAdmin output:empty{display:none}
+@media(min-width:375px) and (max-width:760px){
+  #adminEditor .admin-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 10px}
+  #adminEditor .admin-grid>label:first-child,#adminFullSizeMarkupField,#adminDirectMarkupField,#adminTargetMarginField,#adminRoundToField{grid-column:1/-1}
+  #adminEditor .admin-grid>label>span:first-child{font-size:12px}
+  #adminEditor .admin-grid select{padding-inline:6px}
+}
+@media(max-width:700px){
+  #adminTabs{gap:6px}
+  #adminTabs button{flex-direction:column;gap:3px;padding:7px 0;font-size:clamp(11px,3vw,13px)}
+  #adminLoginPanel{grid-template-columns:1fr auto}
+  #adminPassword{grid-column:1/-1}
+  #adminLoginPanel button{font-size:12px;padding:9px 7px}
+  #adminPicker button{padding-inline:9px}
+  #adminSettings summary{grid-template-columns:1fr auto;gap:4px;padding:12px}
+  #adminSettings summary small{grid-area:2/1}
+  #adminSettings summary::after{grid-area:1/2/3/3}
+  #adminSettings .bottle-default-box{padding:10px}
+  #adminBulk .bulk-preview-item{align-items:stretch;flex-direction:column;gap:3px}
+  #adminBulk .bulk-preview-right{white-space:normal}
+  #adminModule .admin-editor-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  #adminModule .admin-editor-actions button:only-child,#adminSaveBtn,#adminBulk .admin-editor-actions button{grid-column:1/-1}
+  #adminModule .admin-editor-actions button{padding-inline:4px}
+  #adminPhotos #bipAdmin{grid-template-columns:repeat(2,minmax(0,1fr));padding:12px}
+  #bipAdmin :is(.bipStage,h3,label,#bipSave){grid-column:1/-1;grid-row:auto}
+  #bipAdmin button{padding-inline:3px}
+}
+@media(forced-colors:active){#adminTabs [aria-selected=true]{outline:2px solid Highlight}}
 </style>
 <script>
 (()=>{
@@ -8016,8 +8108,8 @@ const el=id=>document.getElementById(id);
 document.querySelector('.hero .eyebrow').textContent='BIP  •  PERFUME';
 const box=document.createElement('section');
 box.id='bipAdmin';
-box.innerHTML='<h3>Perfume Photo</h3><label>Upload Photo<input type="file" accept="image/jpeg,image/png,image/webp" id="bipFile"></label><button type="button" class="primary-btn" id="bipSave">Save Photo</button><button type="button" class="secondary" id="bipCancel">Cancel</button><button type="button" class="danger-text" id="bipRemove">Remove Photo</button><output id="bipMsg" aria-live="polite"></output>';
-el('adminName').closest('.grid').after(box);
+box.innerHTML='<h3 id="bipTarget"></h3><label>Upload Photo<input type="file" accept="image/jpeg,image/png,image/webp" id="bipFile"></label><button type="button" class="primary-btn" id="bipSave">Save Photo</button><button type="button" class="secondary" id="bipCancel">Cancel</button><button type="button" class="danger-text" id="bipRemove">Remove Photo</button><output id="bipMsg" aria-live="polite"></output>';
+el('adminPhotos').append(box);
 const byName=s=>String(s||'').trim().toLowerCase();
 const token=()=>crypto.randomUUID().replaceAll('-','');
 const cache=new Map(),requests=new Map();
@@ -8050,6 +8142,10 @@ function current(){return byName(el('adminName').value)}
 function render(){
  const list=getSaved();
  if(owner!==current()){owner=current();clear();msg.textContent=''}
+ const target=adminLoadedExisting&&owner&&byName(adminOriginalName)===owner
+   ? adminOriginalName
+   : 'ရေမွှေးရွေးပြီး Load နှိပ်ပါ။ အသစ်ဆို Perfume မှာ Save LIVE အရင်လုပ်ပါ။';
+ if(el('bipTarget').textContent!==target)el('bipTarget').textContent=target;
  for(const [field,node] of slots){
   const name=el(field).value,admin=field==='adminName';
   const id=list.find(p=>byName(p.name)===byName(name))?.photoId||'';
